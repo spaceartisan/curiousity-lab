@@ -24,6 +24,8 @@ Owner self-service Google setup; separate single-use, expiring invitations for P
 
 ## v0.4.0 — Local sharing preparation and connected home states
 
+_Local sharing preparation was removed in v0.36.0; it was replaced by [family sharing](FAMILY_SHARING.md)._
+
 Always-on role connection status reaches the home screens. Play has separate local preparation choices for Insights details and coarse Companion moments, personal-device storage confirmation, explicit individual historical selection and optional future records. Prepared copies are bound to project, UID, family, subject and role; session/recipient IDs deduplicate retries. Switching or reconnecting accounts never enrolls preexisting history. Disabling a recipient removes its pending copies; clearing history/local data removes preparations across previous local accounts. No upload path or new Firestore activity permissions exist. Fresh consent is required in a later upload release.
 
 ## v0.5.0 — Safe local restore and encrypted recovery drills

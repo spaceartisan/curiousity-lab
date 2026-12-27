@@ -1,3 +1,4 @@
+import { activeSince, isPlaying, playTime } from "../activity/play-time";
 import { useEffect, useRef, useState } from "react";
 import { keep, remember } from "./util";
 import { useRecord } from "../activity/recorder";
@@ -62,7 +63,7 @@ export function Countdown({ rounds }: { rounds: CountdownRound[] }) {
   const record = useRecord();
   const filed = useRef({
     id: kept?.tiles.some((t) => t.value === round.target) ? round.id : "",
-    start: Date.now(),
+    start: playTime(),
   });
   const shownRound = useRef(round.id);
   function file(
@@ -77,7 +78,7 @@ export function Countdown({ rounds }: { rounds: CountdownRound[] }) {
       item: round.id,
       title: `Countdown · target ${round.target}`,
       outcome,
-      seconds: (Date.now() - filed.current.start) / 1000,
+      seconds: activeSince(filed.current.start),
       detail: {
         steps: stepCount,
         away: best,
@@ -96,7 +97,7 @@ export function Countdown({ rounds }: { rounds: CountdownRound[] }) {
     setMessage("");
     setShown(false);
     setSeconds(30);
-    filed.current = { id: "", start: Date.now() };
+    filed.current = { id: "", start: playTime() };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round.id]);
 
@@ -107,8 +108,9 @@ export function Countdown({ rounds }: { rounds: CountdownRound[] }) {
 
   useEffect(() => {
     if (!saved.clock || done || seconds <= 0) return;
-    const t = setTimeout(() => setSeconds((s) => s - 1), 1000);
-    return () => clearTimeout(t);
+    // Holds still behind Pause or another app.
+    const t = setInterval(() => isPlaying() && setSeconds((s) => s - 1), 1000);
+    return () => clearInterval(t);
   }, [saved.clock, done, seconds]);
 
   function persist(next: typeof saved) {

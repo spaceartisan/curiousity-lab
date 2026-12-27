@@ -1,6 +1,7 @@
+import { activeSince, playTime } from "../activity/play-time";
 import { useEffect, useMemo, useState } from "react";
 import { Score } from "./Score";
-import { useRecord, since } from "../activity/recorder";
+import { useRecord } from "../activity/recorder";
 import {
   FAMILIES,
   choicesFor,
@@ -12,6 +13,8 @@ import type { MusicRoomProgress } from "./progress";
 import type { usePlayer } from "./usePlayer";
 
 type Player = ReturnType<typeof usePlayer>;
+
+const newRound = () => ({ at: Date.now(), active: playTime() });
 
 export function NameThatPiece({
   pieces,
@@ -48,7 +51,7 @@ export function NameThatPiece({
   const [slower, setSlower] = useState(false);
   const [melodyOnly, setMelodyOnly] = useState(false);
   const record = useRecord();
-  const [roundStart, setRoundStart] = useState(() => Date.now());
+  const [roundStart, setRoundStart] = useState(newRound);
   function file(
     outcome: "correct" | "incorrect" | "revealed",
     guess?: Excerpt,
@@ -58,8 +61,8 @@ export function NameThatPiece({
       item: piece.id,
       title: `${piece.title} — ${piece.composer}`,
       outcome,
-      seconds: since(roundStart),
-      startedAt: new Date(roundStart).toISOString(),
+      seconds: activeSince(roundStart.active),
+      startedAt: new Date(roundStart.at).toISOString(),
       detail: {
         family: piece.family,
         known: piece.known,
@@ -95,7 +98,7 @@ export function NameThatPiece({
     setPicked(null);
     setRevealed(false);
     setHint(0);
-    setRoundStart(Date.now());
+    setRoundStart(newRound());
   }
 
   function listen() {

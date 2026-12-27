@@ -124,9 +124,13 @@ service cloud.firestore {
         && d.detail is map && d.detail.size() <= 16
         && d.uid == request.auth.uid;
     }
+    // Enforced here too: an app that has not caught up with "Stop sharing" is turned away.
+    function sharingOn(familyId) {
+      return get(/databases/$(database)/documents/families/$(familyId)/sharing/state).data.on == true;
+    }
     match /families/{familyId}/activity/{id} {
       allow get, list: if reader(familyId);
-      allow create: if member(familyId, 'play') && validActivity(id, request.resource.data);
+      allow create: if member(familyId, 'play') && sharingOn(familyId) && validActivity(id, request.resource.data);
       // A retry of an identical record is harmless; records can never be changed.
       allow update: if member(familyId, 'play') && resource.data.uid == request.auth.uid
         && request.resource.data == resource.data;

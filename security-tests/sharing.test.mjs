@@ -80,6 +80,20 @@ after(async () => {
   if (env) await env.cleanup();
 });
 
+const setSharing = (on) =>
+  setDoc(doc(mom(), "families", familyId, "sharing", "state"), { v: 1, on, at: "2026-10-12T15:00:00.000Z", uid: "mom_sharing" });
+
+test("no activity is accepted before Play agrees, or after it stops", async () => {
+  await assertFails(setDoc(activity(mom(), "rec_consent01"), record("rec_consent01")));
+  await assertSucceeds(setSharing(false));
+  await assertFails(setDoc(activity(mom(), "rec_consent01"), record("rec_consent01")));
+  await assertSucceeds(setSharing(true));
+  await assertSucceeds(setDoc(activity(mom(), "rec_consent01"), record("rec_consent01")));
+  await assertSucceeds(setSharing(false));
+  await assertFails(setDoc(activity(mom(), "rec_consent02"), record("rec_consent02")));
+  await assertSucceeds(setSharing(true));
+});
+
 test("Play adds its own well-formed activity; an identical retry is harmless", async () => {
   await assertSucceeds(setDoc(activity(mom(), "rec_aaaaaaaa1"), record("rec_aaaaaaaa1")));
   await assertSucceeds(setDoc(activity(mom(), "rec_aaaaaaaa1"), record("rec_aaaaaaaa1")));

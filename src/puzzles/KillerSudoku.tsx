@@ -1,3 +1,4 @@
+import { activeSince, playTime } from "../activity/play-time";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keep, remember } from "./util";
 import { useRecord } from "../activity/recorder";
@@ -78,14 +79,14 @@ export function KillerSudoku({ puzzles }: { puzzles: KillerPuzzle[] }) {
     setChecked(false);
     const nowSolved = entries.every((v, i) => v === puzzle.solution[i]);
     if (usage.current.id !== puzzle.id)
-      usage.current = { start: Date.now(), fills: 0, checks: 0, id: puzzle.id };
+      usage.current = { start: playTime(), fills: 0, checks: 0, id: puzzle.id };
     if (nowSolved && !solved)
       record({
         activity: "killer",
         item: puzzle.id,
         title: `Killer Sudoku · ${puzzle.tier}`,
         outcome: "solved",
-        seconds: (Date.now() - usage.current.start) / 1000,
+        seconds: activeSince(usage.current.start),
         detail: {
           tier: puzzle.tier,
           filledForMe: usage.current.fills,

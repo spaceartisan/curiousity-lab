@@ -24,7 +24,7 @@ import {
   onSnapshot,
   query,
   orderBy,
-  limit,
+  limitToLast,
   updateDoc,
   type Firestore,
 } from "firebase/firestore";
@@ -60,11 +60,17 @@ export interface FamilyClient {
   ) => () => void;
   revokeDevice: (familyId: string, uid: string) => Promise<void>;
   cancelInvitation: (hash: string) => Promise<void>;
-  /** Play: copy finished activity to the family. Returns the ids confirmed. */
+  /**
+   * Play: copy finished activity to the family. A record the rules turn down is
+   * skipped and reported, so it can't hold up the others; losing the connection throws.
+   */
   uploadActivity: (
     familyId: string,
     records: ActivityRecord[],
-  ) => Promise<string[]>;
+    keepGoing?: () => boolean,
+  ) => Promise<{ sent: string[]; refused: string[] }>;
+  /** Insights owner: remove shared records for good. */
+  deleteActivity: (familyId: string, ids: string[]) => Promise<void>;
   setSharing: (familyId: string, on: boolean) => Promise<void>;
   watchSharing: (
     familyId: string,
@@ -359,22 +365,46 @@ function makeClient(auth: Auth, db: Firestore, role: Role): FamilyClient {
     async signOut() {
       await signOut(auth);
     },
-    async uploadActivity(familyId, records) {
+    async uploadActivity(familyId, records, keepGoing = () => true) {
       const uid = auth.currentUser?.uid;
       if (!uid) throw Error("Not connected");
-      const done: string[] = [];
+      const sent: string[] = [];
+      const refused: string[] = [];
       for (const r of records) {
-        if (!validRecord(r)) continue;
+        if (!keepGoing()) break;
+        // Nothing getting through means the connection or rules, not the records.
+        if (!sent.length && refused.length >= 5) break;
+        if (!validRecord(r)) {
+          refused.push((r as ActivityRecord).id);
+          continue;
+        }
         // Same id, same content: a retry after a lost acknowledgement is harmless.
         // Firestore rejects undefined fields, so drop them first.
         const clean = JSON.parse(JSON.stringify(r)) as ActivityRecord;
-        await setDoc(doc(db, "families", familyId, "activity", r.id), {
-          ...clean,
-          uid,
-        });
-        done.push(r.id);
+        try {
+          await setDoc(doc(db, "families", familyId, "activity", r.id), {
+            ...clean,
+            uid,
+          });
+          sent.push(r.id);
+        } catch (error) {
+          const code = (error as { code?: string }).code;
+          if (code !== "permission-denied" && code !== "invalid-argument")
+            throw error;
+          refused.push(r.id);
+        }
       }
-      return done;
+      return { sent, refused };
+    },
+    async deleteActivity(familyId, ids) {
+      const grant = await ownerGrant();
+      if (grant.familyId !== familyId) throw Error("Not your family.");
+      for (let i = 0; i < ids.length; i += 400) {
+        const batch = writeBatch(db);
+        for (const id of ids.slice(i, i + 400))
+          batch.delete(doc(db, "families", familyId, "activity", id));
+        await batch.commit();
+      }
     },
     async setSharing(familyId, on) {
       const uid = auth.currentUser?.uid;
@@ -398,7 +428,7 @@ function makeClient(auth: Auth, db: Firestore, role: Role): FamilyClient {
         query(
           collection(db, "families", familyId, "activity"),
           orderBy("at"),
-          limit(10000),
+          limitToLast(10000),
         ),
         (snap) =>
           notify(
@@ -422,7 +452,7 @@ function makeClient(auth: Auth, db: Firestore, role: Role): FamilyClient {
         query(
           collection(db, "families", familyId, "notes"),
           orderBy("at"),
-          limit(2000),
+          limitToLast(2000),
         ),
         (snap) =>
           notify(
@@ -444,7 +474,7 @@ function makeClient(auth: Auth, db: Firestore, role: Role): FamilyClient {
         query(
           collection(db, "families", familyId, "gifts"),
           orderBy("at"),
-          limit(500),
+          limitToLast(500),
         ),
         (snap) =>
           notify(snap.docs.map((d) => d.data()).filter(validGift) as Gift[]),

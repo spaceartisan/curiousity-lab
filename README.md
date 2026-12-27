@@ -6,9 +6,13 @@ A calm, adult-respectful collection of puzzles, music, and microscopy. One React
 - **[Companion](https://spaceartisan.github.io/curiousity-lab/companion/)** — Dad's view: this week at a glance, highlights, conversation starters, quick notes, and sending Mom a piece, lab case or quotation.
 - **[Insights](https://spaceartisan.github.io/curiousity-lab/insights/)** — trends on comparable tasks, engagement patterns, descriptive memory signals, notes and raw data with CSV/JSON export.
 
-These URLs become live when the Pages workflow deploys successfully. The repository URL deliberately retains its existing spelling, `curiousity-lab`; product branding is **Curiosity Lab**.
+The repository URL deliberately retains its existing spelling, `curiousity-lab`; product branding is **Curiosity Lab**.
 
-## Current release · v0.35.0
+## Current release · v0.36.0
+
+**Truer figures, complete backups, clearer privacy.** Idle and paused time no longer counts as play in the newer rooms. Play backups include every room. The apps say plainly what is shared, and the owner can delete shared records in Insights. See the changelog.
+
+### Earlier · v0.35.0
 
 **Play, easier to see and use.** Play is redesigned for someone with glaucoma: high contrast, matte backgrounds, large boards, and controls beside the puzzle. The puzzles are as hard as before. See the changelog.
 
@@ -48,7 +52,7 @@ Word Connections now offers four original **Challenging** wordplay boards alongs
 
 Sudoku has a chosen **Challenging** tier: three original boards and reproducible variations requiring candidate elimination, including naked pairs. All have unique, logically solvable solutions. Routine instructions are compact, longer explanations stay closed, and hints appear only when requested. See [Sudoku techniques](docs/SUDOKU_TECHNIQUES.md).
 
-This is a **local prototype**, implementing Phase 0 and the first playable slices of Phase 1. Owner Google sign-in and code-only parent invitations are available after enabling Anonymous Auth and publishing the included Firebase rules. Activity sharing remains disabled. No personal records, emails, service credentials, or private design document are published here.
+Play works entirely on its own device. Connecting a family uses owner Google sign-in and code-only parent invitations, and needs Anonymous Auth and the included Firebase rules. Activity is shared only after Mom agrees on Play. No personal records, emails, service credentials, or private design document are published here.
 
 Play includes:
 
@@ -59,8 +63,8 @@ Play includes:
 - Free piano with symbolic melody saving, four original phrase exercises, four melody comparisons with alternating answer positions, and three rhythm patterns. Staff, note-pattern and by-ear views, comfortable/slower playback, in-game sound/volume controls and separate new/repeated attempts are available. Rhythm feedback follows relative spacing at the player's pace with adjustable flexibility and no failure score; raw tap times are never stored. Piano recordings survive mode changes. Web Audio sound is off by default and starts only after a gesture.
 - A laboratory workbench with eight original fictional specimen cards, direct microscope exploration, skippable stages and optional side-by-side comparison of individually credited CDC source images. Notes, observations and digital view settings are kept separately for each slide across switching and reload. Notebook saves are filed once per attempt, with unlimited separate repeat explorations and correct source IDs on revisit. Existing notebook entries and drafts remain valid. Hematology, higher-resolution preparation and independent specialist review are pending.
 - Searchable My Creations with separate Lab Notebook/Melodies views, local name/note/observation search, saved-date ordering and twelve-entry pages. Notebook cards preview known source images and keep unavailable-source notes readable. A laboratory shortcut opens the notebook directly; explicit reopens record a local last-viewed cue while preserving original save dates. Melody playback has in-page sound/volume/Stop controls and no autoplay.
-- Light/dark themes, larger text, JSON backup/restore with a review step and three durable undo copies, CSV session export, and explicit deletion controls.
-- IndexedDB progress saves separated by app role. Optional activity history starts off; it stays on this device. New consented attempts preserve observed theme/text settings and music sound/volume/view/pace/flexibility settings, including changes. Legacy and mid-puzzle collection starts are explicitly partial; sound settings never prove audibility. See [presentation context](docs/PRESENTATION_CONTEXT.md). New timing observations distinguish active time from explicitly paused foreground time; older timing remains unknown or partial. See [timing collection](docs/TIMING_COLLECTION.md). With it off, active-time/hint/undo summaries are not accumulated. Game state necessary for save/resume is still stored.
+- Light/dark themes, larger text, JSON backup/restore of every room with a review step and three durable undo copies, CSV session export, and explicit deletion controls.
+- IndexedDB progress saves separated by app role. Optional activity history starts off; it leaves this device only if Mom agrees to share it. New consented attempts preserve observed theme/text settings and music sound/volume/view/pace/flexibility settings, including changes. Legacy and mid-puzzle collection starts are explicitly partial; sound settings never prove audibility. See [presentation context](docs/PRESENTATION_CONTEXT.md). New timing observations distinguish active time from explicitly paused foreground time; older timing remains unknown or partial. See [timing collection](docs/TIMING_COLLECTION.md). With it off, active-time/hint/undo summaries are not accumulated. Game state necessary for save/resume is still stored.
 
 Companion and Insights open directly to their own views. Fictional examples are clearly labeled and only appear when requested. Neither app reads Play's browser database. Insights can explicitly inspect a selected Play backup **in memory**, without uploading or persisting it. Its review separates activity, mode, puzzle, app/content versions and first/repeated exposure; offers UTC date filters, paginated source records, completed-session hint denominators, and full-source/filtered CSV plus a versioned summary JSON. Missing history remains unknown and no clinical or enjoyment inference is made. See [local review](docs/LOCAL_REVIEW.md).
 
@@ -88,7 +92,7 @@ The build base is `/curiousity-lab/`. If the repository is renamed or moved to a
 
 ## Checks and deployment
 
-`npm run test:rules` runs 22 emulator security scenarios plus an encrypted synthetic backup recovery drill (Java 21+ and age required). CI gates deployment on these tests as well as browser checks. `npm run check` runs the game, persistence, consent, and component tests, strict TypeScript, the production build, and structural PWA/provenance validation. The GitHub workflow then runs Chromium desktop/phone smoke tests (including offline microscopy), captures screenshots in its **browser-evidence** artifact, and deploys only when validation passes.
+`npm run test:rules` runs the emulator security scenarios plus an encrypted synthetic backup recovery drill (Java 21+ and age required). CI gates deployment on these tests as well as browser checks. `npm run check` runs the game, persistence, consent, and component tests, strict TypeScript, the production build, and structural PWA/provenance validation. The GitHub workflow then runs Chromium desktop/phone smoke tests (including offline microscopy), captures screenshots in its **browser-evidence** artifact, and deploys only when validation passes.
 
 **One-time repository setup:** In GitHub, open **Settings → Pages → Source → GitHub Actions**. If the first deploy fails because Pages is disabled, enable this setting and rerun the failed deploy job; no source push is needed.
 
@@ -96,15 +100,15 @@ For browser tests locally (requires Playwright's browser installation): `npx pla
 
 ## Privacy and release boundaries
 
-This app supports enjoyable exploration; it is not a diagnostic instrument or disease score. No remote activity collection, analytics tracking, camera, microphone, passive sensing, or public leaderboard is included. Public visitors are local-only.
+This app supports enjoyable exploration; it is not a diagnostic instrument or disease score. No analytics tracking, camera, microphone, passive sensing, or public leaderboard is included. Public visitors are local-only. Finished activity is copied to the family’s own Firestore only after Mom agrees on Play, and the owner can delete it.
 
-The included Firestore rules support owner-only family setup, unpredictable single-use invitation codes, hidden anonymous parent identities, atomic membership creation and owner device revocation. Parents need no email or password. Unpaired visitors cannot enumerate families or read/write activity. Sign-in/pairing never uploads existing guest saves. Named Firebase apps separate role login keys, and Firestore uses memory-only caching. Play now offers optional, account-bound local preparation choices with separate Insights details and coarse Companion summaries. Older history requires individual selection. Only new recorded sessions while the same account is approved are eligible for future preparation; loading, reconnecting and switching accounts do not enroll existing history. Since v0.33.0, activity is uploaded only after Mom agrees on Play; see [family sharing](docs/FAMILY_SHARING.md). Same-origin apps may share browser infrastructure; role scopes alone do not guarantee independent operating-system installations.
+The included Firestore rules support owner-only family setup, unpredictable single-use invitation codes, hidden anonymous parent identities, atomic membership creation and owner device revocation. Parents need no email or password. Unpaired visitors cannot enumerate families or read/write activity. Sign-in/pairing never uploads existing guest saves. Named Firebase apps separate role login keys, and Firestore uses memory-only caching. Since v0.33.0, activity is uploaded only after Mom agrees on Play; see [family sharing](docs/FAMILY_SHARING.md). Same-origin apps may share browser infrastructure; role scopes alone do not guarantee independent operating-system installations.
 
-**Do not treat v0.15.0 as the connected family-production launch.** Private sync, family dashboards, automatic independent encrypted backups with tested recovery, full accessibility review, and actual-device installations/audio checks remain launch gates. See [implementation roadmap](docs/ROADMAP.md).
+**Still open:** the weekly encrypted cloud backup is not switched on, and installation and sound on the family’s own devices are unverified. See [implementation roadmap](docs/ROADMAP.md).
 
 See [backup and recovery](docs/BACKUP_RECOVERY.md) for device-local undo, the encrypted archive tools, synthetic monthly drills and the remaining real-backup setup. No production export, new credential or billing change is included.
 
-The opt-in weekly private-release workflow, retention and daily freshness checks are prepared. Follow the [owner-only connection guide](docs/BACKUP_SETUP.md) to activate them; parents have no backup setup steps.
+The weekly cloud backup is **off**: its workflow is prepared but has never run an export. Follow the [owner-only connection guide](docs/BACKUP_SETUP.md) to activate it; parents have no backup setup steps.
 
 ## Image credits
 

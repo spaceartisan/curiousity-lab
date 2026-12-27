@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import { searchPacks, findWordPaths } from "../src/content/words";
 test("music exercises replay separately and keep rhythm progress offline", async ({
@@ -503,7 +504,7 @@ test.describe("synthetic connected family", () => {
         return { watch(notify) { notify({ status: "approved", uid: "synthetic-player", membership: { schemaVersion: 1, familyId: "synthetic-family", subjectId: "synthetic-subject", role, status: "active" } }); return () => {}; }, watchDevices(id, notify) { notify([]); return () => {}; },
           watchActivity(id, notify) { notify([]); return () => {}; }, watchNotes(id, notify) { notify([]); return () => {}; },
           watchGifts(id, notify) { notify([]); return () => {}; }, watchSharing(id, notify) { notify(null); return () => {}; },
-          async uploadActivity(id, records) { return records.map((r) => r.id); }, async setSharing() {} };
+          async uploadActivity(id, records) { return { sent: records.map((r) => r.id), refused: [] }; }, async setSharing() {} };
       }
     `,
       });
@@ -565,115 +566,6 @@ test.describe("synthetic connected family", () => {
     await expect(
       page.getByRole("button", { name: /Stop sharing/ }),
     ).toBeVisible();
-  });
-  test("connected Play saves explicit sharing preparation locally across reload and deletes copies", async ({
-    page,
-  }, info) => {
-    await mockConnectedFamily(page);
-    await page.goto("/curiousity-lab/play/");
-    await expect(
-      page.getByText(
-        /Connected to your family\. (What you finish|Nothing is shared)/,
-      ),
-    ).toBeVisible();
-    await expect(
-      page.getByText("Saved on this device", { exact: true }),
-    ).toBeVisible();
-    await page.evaluate(async () => {
-      const request = indexedDB.open("curiosity-lab:v1:play:guest", 1);
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      const tx = db.transaction("state", "readwrite");
-      tx.objectStore("state").put(
-        {
-          schemaVersion: 1,
-          installationRole: "play",
-          authenticatedUid: null,
-          preferences: {
-            theme: "light",
-            textSize: "normal",
-            sound: false,
-            volume: 0.25,
-            history: true,
-            welcomeDone: true,
-          },
-          drafts: {},
-          creations: [],
-          sessions: [
-            {
-              id: "synthetic-session",
-              schemaVersion: 1,
-              appVersion: "0.4.0",
-              contentVersion: "1",
-              game: "sudoku",
-              puzzleId: "synthetic-puzzle",
-              startedAt: "2020-01-01T00:00:00.000Z",
-              endedAt: "2020-01-01T00:01:00.000Z",
-              activeMs: 60000,
-              hints: 1,
-              undos: 0,
-              outcome: "completed",
-              mode: "4x4:Relaxed",
-              attempt: 1,
-              source: "local-guest",
-            },
-          ],
-        },
-        "current",
-      );
-      await new Promise<void>((resolve, reject) => {
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    });
-    await page.reload();
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await expect(
-      page.getByText("0 prepared records on this device · Not uploaded"),
-    ).toBeVisible();
-    await page.getByLabel(/This is my personal device; keep/).check();
-    await page.getByLabel(/Insights: activity/).check();
-    await page.getByLabel(/Companion: activity names/).check();
-    await page
-      .getByRole("button", { name: "Save preparation choices" })
-      .click();
-    await expect(
-      page.getByText("Choices saved on this device. Nothing was uploaded."),
-    ).toBeVisible();
-    await page
-      .getByText("Select older activity explicitly", { exact: true })
-      .click();
-    await page.getByLabel(/sudoku · 4x4:Relaxed/).check();
-    await page
-      .getByRole("button", { name: "Prepare selected activity" })
-      .click();
-    await expect(
-      page.getByText("2 prepared records on this device · Not uploaded"),
-    ).toBeVisible();
-    await page.reload();
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await expect(
-      page.getByText("2 prepared records on this device · Not uploaded"),
-    ).toBeVisible();
-    await page.locator(".sharing-preparation").screenshot({
-      path: info.outputPath("sharing-preparation-synthetic.png"),
-    });
-    await page
-      .getByRole("button", {
-        name: "Stop preparation and remove prepared copies",
-      })
-      .click();
-    await expect(
-      page.getByText("0 prepared records on this device · Not uploaded"),
-    ).toBeVisible();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth > innerWidth,
-      ),
-    ).toBe(false);
   });
 });
 
@@ -787,4 +679,75 @@ test("corrupt and wrong-role backups cannot replace local data", async ({
   await expect(
     page.getByText("Previous saves before restoring (0)"),
   ).toBeVisible();
+});
+
+test("a puzzle left open overnight is timed fairly, then backed up, removed and restored", async ({
+  page,
+}, info) => {
+  await page.clock.install();
+  await page.goto("/curiousity-lab/play/");
+  await page
+    .getByRole("button", { name: "Keep activity history on this device" })
+    .click();
+  await page.getByRole("button", { name: /^Words Cryptograms/ }).click();
+  await page.getByRole("tab", { name: "Word Ladder" }).click();
+  await expect(page.getByText(/shortest is 5/)).toBeVisible();
+  await page.clock.fastForward("08:00:00");
+  await page.getByText("Type the whole word instead").click();
+  // HEAD to TAIL, one letter at a time.
+  for (const word of ["heal", "teal", "tell", "tall", "tail"]) {
+    await page.getByLabel("Next word").fill(word);
+    await page.keyboard.press("Enter");
+  }
+  await expect(page.getByText(/Done in 5 steps/)).toBeVisible();
+  const seconds = () =>
+    page.evaluate(async () => {
+      const open = indexedDB.open("curiosity-lab-activity");
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        open.onsuccess = () => resolve(open.result);
+      });
+      const all = db.transaction("records").objectStore("records").getAll();
+      const rows = await new Promise<{ seconds: number }[]>((resolve) => {
+        all.onsuccess = () => resolve(all.result);
+      });
+      db.close();
+      return rows.map((r) => r.seconds);
+    });
+  await expect.poll(async () => (await seconds()).length).toBe(1);
+  expect((await seconds())[0]).toBeLessThan(120);
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(
+    page.getByText(/Nothing is sent from this device unless you share/),
+  ).toBeVisible();
+  const saving = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download JSON backup" }).click();
+  const backup = await (await saving).path();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .getByRole("button", { name: "Remove this app’s local data" })
+    .click();
+  await expect(
+    page.getByText("Make yourself at home.", { exact: true }),
+  ).toBeVisible();
+  expect(await seconds()).toEqual([]);
+  expect(
+    await page.evaluate(() => localStorage.getItem("curiosity-lab:ladder:v1")),
+  ).toBeNull();
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Restore this app’s JSON backup").setInputFiles({
+    name: "play.json",
+    mimeType: "application/json",
+    buffer: await readFile(backup),
+  });
+  const preview = page.getByRole("region", { name: "Restore preview" });
+  await expect(preview).toContainText("Puzzle, music and lab rooms");
+  await preview.screenshot({ path: info.outputPath("restore-rooms.png") });
+  await page.getByRole("button", { name: "Restore this backup" }).click();
+  await expect(page.getByText(/Backup restored on this device/)).toBeVisible();
+  expect(await seconds()).toHaveLength(1);
+  await page.getByRole("button", { name: "Back to games" }).click();
+  await page.getByRole("button", { name: /^Continue Word Ladder/ }).click();
+  await expect(page.getByText(/Done in 5 steps/)).toBeVisible();
 });

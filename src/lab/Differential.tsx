@@ -1,3 +1,4 @@
+import { activeSince, playTime } from "../activity/play-time";
 import { useEffect, useMemo, useState } from "react";
 import { strike, unlockPiano } from "../games/piano";
 import {
@@ -9,7 +10,7 @@ import {
   type HemeCase,
 } from "./heme-cases";
 import type { LabProgress } from "./lab-progress";
-import { useRecord, since } from "../activity/recorder";
+import { useRecord } from "../activity/recorder";
 
 const cellSrc = (file: string) =>
   import.meta.env.BASE_URL + "media/cells/" + file;
@@ -112,7 +113,7 @@ function Counter({
   const slide = useMemo(() => buildSlide(c, c.id.length * 7919 + 17), [c]);
   const [calls, setCalls] = useState<CellType[]>(initialCalls);
   const record = useRecord();
-  const [opened] = useState(() => Date.now());
+  const [opened] = useState(playTime);
   const wbcCounted = calls.filter((t) => t !== "nrbc").length;
   const finished = calls.length === slide.length;
   const cell = slide[calls.length];
@@ -146,7 +147,7 @@ function Counter({
         item: c.id,
         title: c.title,
         outcome: "finished",
-        seconds: since(opened),
+        seconds: activeSince(opened),
         detail: {
           agreement,
           cells: slide.length,

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { App } from "../src/App";
 import { clearState } from "../src/storage/local";
@@ -8,6 +8,7 @@ import {
   clearRecords,
   markUploaded,
   pendingRecords,
+  saveRecord,
 } from "../src/activity/store";
 import {
   fromSession,
@@ -281,14 +282,13 @@ describe("Play sharing", () => {
   it("asks once, then uploads pending records and marks them shared", async () => {
     const { useActivitySync, SharingQuestion } =
       await import("../src/activity/PlayFamily");
-    const { saveRecord } = await import("../src/activity/store");
     localStorage.clear();
     await saveRecord(base);
     const uploaded: string[] = [];
     const client = {
       uploadActivity: async (_f: string, rs: ActivityRecord[]) => {
         uploaded.push(...rs.map((r) => r.id));
-        return rs.map((r) => r.id);
+        return { sent: rs.map((r) => r.id), refused: [] };
       },
       setSharing: async () => {},
     };
@@ -304,7 +304,7 @@ describe("Play sharing", () => {
     function Harness() {
       const sync = useActivitySync(family, []);
       return sync.needsDecision ? (
-        <SharingQuestion onAnswer={(on) => void sync.decide(on)} />
+        <SharingQuestion onAnswer={sync.decide} />
       ) : (
         <p>{sync.sharing ? "sharing" : "not sharing"}</p>
       );
@@ -320,5 +320,158 @@ describe("Play sharing", () => {
     expect(
       JSON.parse(localStorage.getItem("curiosity-lab:sharing:mom00001")!).on,
     ).toBe(true);
+  });
+});
+
+describe("Play sharing when something goes wrong", () => {
+  async function connect(client: object) {
+    const { useActivitySync } = await import("../src/activity/PlayFamily");
+    const family = {
+      connection: {
+        status: "approved",
+        uid: "mom00001",
+        membership: { familyId: "fam00001", role: "play", status: "active" },
+      },
+      client,
+      projectId: "test",
+    } as unknown as Parameters<typeof useActivitySync>[0];
+    const sessions: Parameters<typeof useActivitySync>[1] = [];
+    function Harness() {
+      const sync = useActivitySync(family, sessions);
+      return (
+        <>
+          <p>{sync.failing ? "failing" : sync.sharing ? "on" : "off"}</p>
+          <button onClick={() => sync.decide(!sync.sharing)}>switch</button>
+        </>
+      );
+    }
+    return render(<Harness />);
+  }
+  const decided = (on: boolean) =>
+    localStorage.setItem(
+      "curiosity-lab:sharing:mom00001",
+      JSON.stringify({ on, at: base.at }),
+    );
+  beforeEach(() => localStorage.clear());
+
+  it("tells the family sharing is on before sending anything", async () => {
+    decided(true);
+    await saveRecord(base);
+    const calls: string[] = [];
+    await connect({
+      setSharing: async (_f: string, on: boolean) => {
+        calls.push(`sharing ${on}`);
+      },
+      uploadActivity: async (_f: string, rs: ActivityRecord[]) => {
+        calls.push(`upload ${rs.length}`);
+        return { sent: rs.map((r) => r.id), refused: [] };
+      },
+    });
+    await waitFor(() => expect(calls).toEqual(["sharing true", "upload 1"]));
+  });
+
+  it("does not let one refused record hold up the rest, nor offers it again", async () => {
+    decided(true);
+    await saveRecord(rec({ id: "refused01" }));
+    await saveRecord(rec({ id: "welcome01", at: "2026-10-02T15:00:00.000Z" }));
+    const offered: string[][] = [];
+    await connect({
+      setSharing: async () => {},
+      uploadActivity: async (_f: string, rs: ActivityRecord[]) => {
+        offered.push(rs.map((r) => r.id));
+        return {
+          sent: rs.map((r) => r.id).filter((id) => id !== "refused01"),
+          refused: rs.map((r) => r.id).filter((id) => id === "refused01"),
+        };
+      },
+    });
+    await waitFor(async () => expect(await pendingRecords()).toEqual([]));
+    expect(offered).toEqual([["welcome01", "refused01"]]);
+    expect(await allRecords()).toHaveLength(2);
+  });
+
+  it("gives up on nothing while every record is refused", async () => {
+    decided(true);
+    await saveRecord(base);
+    await connect({
+      setSharing: async () => {},
+      uploadActivity: async (_f: string, rs: ActivityRecord[]) => ({
+        sent: [],
+        refused: rs.map((r) => r.id),
+      }),
+    });
+    expect(await screen.findByText("failing")).toBeInTheDocument();
+    expect(await pendingRecords()).toHaveLength(1);
+  });
+
+  it("keeps trying to tell the family that sharing was turned off", async () => {
+    localStorage.setItem(
+      "curiosity-lab:sharing:mom00001",
+      JSON.stringify({ on: true, at: base.at, mirrored: true }),
+    );
+    let online = false;
+    const heard: boolean[] = [];
+    await connect({
+      setSharing: async (_f: string, on: boolean) => {
+        if (!online) throw Error("offline");
+        heard.push(on);
+      },
+      uploadActivity: async () => ({ sent: [], refused: [] }),
+    });
+    fireEvent.click(await screen.findByText("switch"));
+    await screen.findByText("failing");
+    online = true;
+    await waitFor(() => {
+      window.dispatchEvent(new Event("online"));
+      expect(heard).toEqual([false]);
+    });
+  });
+});
+
+describe("Insights over a range", () => {
+  it("does not call a returning piece a first time", () => {
+    const rs = [
+      rec({ id: "a0000000", at: "2026-06-01T15:00:00Z" }),
+      rec({ id: "b0000000", at: "2026-10-01T15:00:00Z" }),
+      rec({ id: "c0000000", at: "2026-06-02T15:00:00Z", item: "old-piece" }),
+      rec({ id: "d0000000", at: "2026-06-03T15:00:00Z", item: "old-piece" }),
+    ];
+    const from = new Date("2026-09-15T00:00:00Z");
+    expect(reExposure(rs, from)).toMatchObject({
+      first: { n: 0 },
+      later: { n: 1, right: 1 },
+    });
+    expect(repeats(rs, from).map((g) => [g.item, g.seen.length])).toEqual([
+      ["fur-elise", 2],
+    ]);
+  });
+
+  it("lets the owner delete shared records, but not fictional ones", async () => {
+    const { InsightsHome } = await import("../src/insights/InsightsHome");
+    const deleteActivity = vi.fn(async () => {});
+    const family = (fictional: boolean) =>
+      ({
+        data: {
+          records: [rec({ id: "one00001" }), rec({ id: "two00001" })],
+          notes: [],
+          gifts: [],
+          sharing: null,
+          fictional,
+        },
+        load: fictional ? "fictional" : "live",
+        familyId: "fam00001",
+        client: { deleteActivity },
+      }) as unknown as Parameters<typeof InsightsHome>[0]["family"];
+    const view = render(<InsightsHome family={family(false)} />);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Delete Für/ })[0]);
+    await waitFor(() =>
+      expect(deleteActivity).toHaveBeenCalledWith("fam00001", ["two00001"]),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete all records" }),
+    );
+    await screen.findByText("Deleted all 2 records.");
+    view.rerender(<InsightsHome family={family(true)} />);
+    expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { activeSince, playTime } from "../activity/play-time";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keep, remember } from "./util";
 import { useRecord } from "../activity/recorder";
@@ -40,9 +41,9 @@ export function WordLadder({
   const last = path[path.length - 1];
   const done = last === ladder.to;
   const record = useRecord();
-  const opened = useRef({ id: ladder.id, at: Date.now(), peeked: false });
+  const opened = useRef({ id: ladder.id, at: playTime(), peeked: false });
   if (opened.current.id !== ladder.id)
-    opened.current = { id: ladder.id, at: Date.now(), peeked: false };
+    opened.current = { id: ladder.id, at: playTime(), peeked: false };
   const [entry, setEntry] = useState("");
   /** The letter of the last word that is about to change. */
   const [slot, setSlot] = useState(0);
@@ -77,7 +78,7 @@ export function WordLadder({
         item: ladder.id,
         title: ladder.title,
         outcome: "solved",
-        seconds: (Date.now() - opened.current.at) / 1000,
+        seconds: activeSince(opened.current.at),
         detail: {
           steps: path.length,
           par: ladder.par,

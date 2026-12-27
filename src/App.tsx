@@ -82,15 +82,15 @@ import {
 import { incomingInvitation } from "./family/invitations";
 import { FamilySetup } from "./family/FamilySetup";
 import { useFamilyConnection } from "./family/useFamilyConnection";
-import { SharingPreparation } from "./sharing/SharingPreparation";
-import { usePreparation } from "./sharing/usePreparation";
-import { clearAllPreparations } from "./sharing/local";
+import { removeOldPreparations } from "./storage/old-preparations";
+import { clearRooms } from "./storage/rooms";
 import { RecoveryPanel } from "./storage/RecoveryPanel";
 import {
   parseBackup,
   clearRecovery,
   clearRecoveryHistory,
 } from "./storage/recovery";
+import { usePlayTime } from "./activity/play-time";
 import { useFamilyData } from "./activity/useFamilyData";
 import { useEffectiveTheme } from "./ui/theme";
 import { clearRecords } from "./activity/store";
@@ -349,7 +349,8 @@ export function InstallPage() {
         ))}
       </div>
       <p className="muted">
-        Local preview · Family sharing is not connected in this first release.
+        Play works without an account. Nothing is shared with family until Play
+        is connected and its player agrees.
       </p>
     </main>
   );
@@ -401,12 +402,12 @@ export function App({ appRole }: { appRole: Role }) {
   const [reviewRevision, setReviewRevision] = useState(0);
   const [restoreEpoch, setRestoreEpoch] = useState(0);
   const [restoreBusy, setRestoreBusy] = useState(false);
-  const preparationError = usePreparation(family, state, restoreEpoch);
   const sync = useActivitySync(
     family,
     appRole === "play" ? (state?.sessions ?? NO_SESSIONS) : NO_SESSIONS,
   );
   const shared = useFamilyData(family, appRole !== "play" && demo);
+  usePlayTime(paused);
   const theme = useEffectiveTheme(state?.preferences.theme ?? "system");
   const stateRef = useRef(state),
     screenRef = useRef(screen),
@@ -421,6 +422,7 @@ export function App({ appRole }: { appRole: Role }) {
   stateRef.current = state;
   screenRef.current = screen;
   useEffect(() => {
+    if (appRole === "play") void removeOldPreparations().catch(() => {});
     let active = true;
     loadState(appRole)
       .then((s) => {
@@ -1026,7 +1028,6 @@ export function App({ appRole }: { appRole: Role }) {
                   </h1>
                 </div>
               </section>
-              {preparationError && <p role="alert">{preparationError}</p>}
               {connected && (
                 <div className="connection-note" role="status">
                   Connected to your family.{" "}
@@ -1038,7 +1039,7 @@ export function App({ appRole }: { appRole: Role }) {
               {sync.needsDecision && (
                 <SharingQuestion
                   onAnswer={(on) => {
-                    void sync.decide(on);
+                    sync.decide(on);
                     if (on) changePrefs({ history: true, welcomeDone: true });
                   }}
                 />
@@ -1053,8 +1054,8 @@ export function App({ appRole }: { appRole: Role }) {
                   <strong>Make yourself at home.</strong>
                   <p>
                     Your puzzles and creations save on this device. Activity
-                    history is optional, stays here, and can be switched off in
-                    Settings. Connecting your family does not start sharing.
+                    history is optional and can be switched off in Settings. It
+                    is shared with your family only if you say yes when asked.
                   </p>
                   <div className="actions">
                     <button
@@ -1400,9 +1401,15 @@ export function App({ appRole }: { appRole: Role }) {
                     mouse, pen or keyboard categories used within game controls.
                     Music also records sound, volume, notation, pace and
                     rhythm-flexibility settings, including changes. No
-                    keystrokes or audio recordings are collected. Nothing is
-                    sent to a server.
+                    keystrokes or audio recordings are collected.
                   </p>
+                  {appRole === "play" && (
+                    <p>
+                      {sync.sharing
+                        ? "Sharing is on: when you finish an activity, a short record of it (what it was, when, how long and how it went) is sent to your family’s private online space. Puzzles in progress, creations and notes are not sent."
+                        : "Nothing is sent from this device unless you share with your family. If you do, a short record of each finished activity (what it was, when, how long and how it went) goes to your family’s private online space. Puzzles in progress, creations and notes are never sent."}
+                    </p>
+                  )}
                   <label className="check-label">
                     <input
                       type="checkbox"
@@ -1423,19 +1430,18 @@ export function App({ appRole }: { appRole: Role }) {
                     onClick={async () => {
                       if (
                         window.confirm(
-                          "Clear recorded activity history and prepared copies? Saved puzzles and creations will remain.",
+                          sync.familyId
+                            ? "Clear recorded activity history from this device? Saved puzzles and creations will remain. Anything already shared stays with your family; they can delete it in Insights."
+                            : "Clear recorded activity history? Saved puzzles and creations will remain.",
                         )
                       ) {
                         try {
-                          if (appRole === "play") {
-                            await clearAllPreparations();
-                            await clearRecords();
-                          }
+                          if (appRole === "play") await clearRecords();
                           await clearRecoveryHistory(appRole);
                           setState((s) => (s ? withoutRecordedHistory(s) : s));
                         } catch {
                           setError(
-                            "Prepared copies could not be cleared. Please try again; your history has not been removed.",
+                            "Your history could not be fully cleared. Please try again.",
                           );
                         }
                       }
@@ -1451,7 +1457,7 @@ export function App({ appRole }: { appRole: Role }) {
                     <p>
                       {sync.sharing
                         ? "On. Finished puzzles, pieces and lab work are shared with the family."
-                        : "Off. Nothing is being shared."}
+                        : "Off. Nothing new is being shared. If you turn it on, the activity history already on this device is shared too."}
                       {sync.sharing && sync.lastSync
                         ? ` Last shared ${relativeTime(sync.lastSync)}.`
                         : ""}
@@ -1459,18 +1465,19 @@ export function App({ appRole }: { appRole: Role }) {
                         ? " Waiting for a connection; it will try again."
                         : ""}
                     </p>
+                    <p className="muted">
+                      Stopping doesn’t take back what was already shared. The
+                      family can delete that in Insights.
+                    </p>
                     <button
                       onClick={() => {
-                        void sync.decide(!sync.sharing);
+                        sync.decide(!sync.sharing);
                         if (!sync.sharing) changePrefs({ history: true });
                       }}
                     >
                       {sync.sharing ? "Stop sharing" : "Share with the family"}
                     </button>
                   </section>
-                )}
-                {appRole === "play" && (
-                  <SharingPreparation context={family} state={state} />
                 )}
                 <RecoveryPanel
                   onRestoreBusy={setRestoreBusy}
@@ -1489,17 +1496,13 @@ export function App({ appRole }: { appRole: Role }) {
                     onClick={async () => {
                       if (
                         window.confirm(
-                          "Remove all local data for this app, including progress, creations, and history? Download a backup first if you want to keep it.",
+                          "Remove all local data for this app, including progress in every puzzle and room, creations, and history? Download a backup first if you want to keep it. Your family connection stays, and anything already shared is not deleted.",
                         )
                       ) {
                         try {
-                          if (appRole === "play") {
-                            await clearAllPreparations();
-                            await clearRecords();
-                          }
                           await clearRecovery(appRole);
+                          await clearRooms(appRole);
                           await clearState(appRole);
-                          keep("last-place", {});
                           setState(emptyState(appRole));
                           setScreen("home");
                         } catch {

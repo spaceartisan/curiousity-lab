@@ -1,3 +1,17 @@
+# v0.36.0 — Truer figures, complete backups, clearer privacy
+
+**Publish `firebase/firestore.rules` again in the Firebase console.** Everything keeps working until then, but the server does not yet enforce “Stop sharing”.
+
+- **Time played:** Killer Sudoku, Countdown, the word puzzles, the music room and the laboratory bench now count time as the older games do: not while idle for over a minute, paused, or in another app. Records made before this version keep their old times, which can be far too long.
+- **Pause:** Countdown’s clock stops, and keys typed behind Pause no longer reach the board.
+- **Backup:** a Play backup now holds the newer puzzles, the music room, the laboratory bench and their activity. Undo copies, restore and _Remove this app’s local data_ cover them too. Backups made earlier still restore, and leave those rooms as they are.
+- **Privacy wording:** Settings, the welcome note and the sharing question now say what is sent, that past activity is included, and that stopping doesn’t take back what was shared. The unused “sharing preparation” panel is gone, along with any copies it left on the device.
+- **Deleting shared records:** Insights → Raw records can delete one record, one area or everything.
+- **Sharing:** one refused record no longer blocks the rest. Turning sharing off while offline reaches the family once back online, and the rules turn away activity while it is off.
+- **Insights:** “First time” now means the first ever, not the first in the chosen range. When there are more shared records, notes or gifts than the app loads, the newest are the ones shown.
+- **Word Ladder:** seven ladders said they needed more steps than they do.
+- **Maintenance:** no known vulnerabilities remain in what the apps ship. Deployment actions are pinned to exact versions.
+
 # v0.35.0 — Play, easier to see and use
 
 Play is redesigned for someone with glaucoma. The puzzles are exactly as hard as before; Companion and Insights look the same.
@@ -25,7 +39,7 @@ Play is redesigned for someone with glaucoma. The puzzles are exactly as hard as
 # v0.33.0 — Companion and Insights, with family sharing
 
 - **Sharing:** Play asks Mom once whether to share. If she says yes, every finished activity (music, lab, numbers, words) is shared with the family automatically as a small record. She can turn it off in Settings. Firestore rules are extended and emulator-tested. **Paste the new rules into the Firebase console.**
-- **Companion:** this week at a glance, with a day-by-day list; highlights; conversation starters drawn from what she did; quick notes; and *Send something to Mom* (a piece, a lab case, a quotation or a message). Gifts open the music room or the bench directly from her home screen.
+- **Companion:** this week at a glance, with a day-by-day list; highlights; conversation starters drawn from what she did; quick notes; and _Send something to Mom_ (a piece, a lab case, a quotation or a message). Gifts open the music room or the bench directly from her home screen.
 - **Insights:** engagement (calendar, weekly minutes, time of day, activity mix); trends on comparable tasks with Play-update markers; descriptive memory signals (re-exposure, same-day repeats, repeated items); notes; raw records with CSV/JSON export.
 - Both apps have a fictional example. The local Play export review and install links are kept.
 - See docs/FAMILY_SHARING.md.

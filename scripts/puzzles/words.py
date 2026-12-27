@@ -99,6 +99,10 @@ if __name__ == '__main__':
     l = ladders(common, extended, rng, load(root, 20))
     # Valid ladder steps: every 3-5 letter word in the extended list.
     dictionary = {str(n): sorted(w for w in extended if len(w) == n) for n in (3, 4, 5)}
+    # "Shortest" must hold for every word the game accepts, not only the common ones.
+    for x in l:
+        best = shortest(x['from'], x['to'], set(dictionary[str(x['length'])]))
+        if len(best) - 1 < x['par']: x.update(example=best, par=len(best) - 1)
     json.dump({'hives': h}, open(os.path.join(outdir, 'hives.json'), 'w'), separators=(',', ':'))
     json.dump({'ladders': l, 'dictionary': dictionary}, open(os.path.join(outdir, 'ladders.json'), 'w'), separators=(',', ':'))
     print(len(h), 'hives;', len(l), 'ladders;', {k: len(v) for k, v in dictionary.items()}, 'dictionary words')

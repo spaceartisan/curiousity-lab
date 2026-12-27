@@ -14,6 +14,8 @@ const harness = vi.hoisted(() => ({
   set: vi.fn(),
   update: vi.fn(),
   write: vi.fn(),
+  remove: vi.fn(),
+  commit: vi.fn(),
   authChange: null as null | ((user: unknown) => void),
   listeners: new Map<
     string,
@@ -61,6 +63,11 @@ vi.mock("firebase/firestore", () => ({
   ) =>
     callback({ get: harness.read, set: harness.set, update: harness.update }),
   doc: (_db: unknown, ...path: string[]) => path.join("/"),
+  collection: (_db: unknown, ...path: string[]) => path.join("/"),
+  orderBy: (field: string) => `orderBy ${field}`,
+  limitToLast: (n: number) => `last ${n}`,
+  query: (...parts: string[]) => parts.join(" | "),
+  writeBatch: () => ({ delete: harness.remove, commit: harness.commit }),
   onSnapshot: (
     path: string,
     options: unknown,
@@ -315,5 +322,79 @@ it("Google owner setup creates their family and matching grants without manual a
     role: "insights",
     familyId: "owner_synthetic_001",
     status: "active",
+  });
+});
+
+describe("shared activity", () => {
+  const record = (id: string) => ({
+    v: 1 as const,
+    id,
+    at: "2026-10-01T15:00:00.000Z",
+    tz: null,
+    app: "0.36.0",
+    activity: "ladder" as const,
+    item: "ladder-4-01",
+    title: "A ladder",
+    outcome: "solved" as const,
+    detail: {},
+  });
+  const denied = Object.assign(Error("no"), { code: "permission-denied" });
+  async function connected() {
+    const { client } = await setup();
+    harness.auth.currentUser = {
+      uid: "mom",
+      emailVerified: false,
+      isAnonymous: true,
+    };
+    return client;
+  }
+
+  it("skips a refused record and carries on", async () => {
+    const client = await connected();
+    harness.write.mockImplementation(async (path: string) => {
+      if (path.endsWith("record-0002")) throw denied;
+    });
+    expect(
+      await client.uploadActivity(
+        "fam",
+        ["record-0001", "record-0002", "record-0003"].map(record),
+      ),
+    ).toEqual({
+      sent: ["record-0001", "record-0003"],
+      refused: ["record-0002"],
+    });
+  });
+
+  it("stops early when nothing is getting through, and on a lost connection", async () => {
+    const client = await connected();
+    const many = Array.from({ length: 20 }, (_, i) =>
+      record(`record-${1000 + i}`),
+    );
+    harness.write.mockReset().mockRejectedValue(denied);
+    const { sent, refused } = await client.uploadActivity("fam", many);
+    expect([sent.length, refused.length]).toEqual([0, 5]);
+    harness.write.mockReset().mockRejectedValue(Error("unavailable"));
+    await expect(client.uploadActivity("fam", many)).rejects.toThrow();
+    harness.write.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("watches the newest shared items when there are more than the limit", async () => {
+    const client = await connected();
+    client.watchActivity("fam", vi.fn(), vi.fn());
+    client.watchNotes("fam", vi.fn(), vi.fn());
+    client.watchGifts("fam", vi.fn(), vi.fn());
+    expect([...harness.listeners.keys()].slice(-3)).toEqual([
+      "families/fam/activity | orderBy at | last 10000",
+      "families/fam/notes | orderBy at | last 2000",
+      "families/fam/gifts | orderBy at | last 500",
+    ]);
+  });
+
+  it("only the owner's app can ask to delete shared records", async () => {
+    const client = await connected();
+    await expect(
+      client.deleteActivity("fam", ["record-0001"]),
+    ).rejects.toThrow();
+    expect(harness.remove).not.toHaveBeenCalled();
   });
 });

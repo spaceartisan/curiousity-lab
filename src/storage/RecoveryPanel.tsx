@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { LocalState, Role } from "./contracts";
 import { download, sessionsCsv } from "./local";
+import { readRooms, type RoomSave } from "./rooms";
 import {
+  createBackup,
   recoveryCopies,
-  parseBackup,
+  readBackup,
   replaceWithRecovery,
   saveCounts,
+  type Backup,
   type RecoveryCopy,
 } from "./recovery";
 
@@ -20,9 +23,10 @@ export function RecoveryPanel({
   onRestore: (next: LocalState) => void;
   onRestoreBusy?: (busy: boolean) => void;
 }) {
-  const [candidate, setCandidate] = useState<LocalState | null>(null);
+  const [candidate, setCandidate] = useState<Backup | null>(null);
   const [source, setSource] = useState("");
   const [copies, setCopies] = useState<RecoveryCopy[]>([]);
+  const [rooms, setRooms] = useState<RoomSave>();
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const revision = useRef(0),
@@ -49,18 +53,32 @@ export function RecoveryPanel({
             "Recovery copies could not be opened. Your current save remains available.",
           );
       });
+    if (role === "play")
+      readRooms()
+        .then((value) => {
+          if (active) setRooms(value);
+        })
+        .catch(() => {});
     return () => {
       active = false;
       revision.current++;
     };
   }, [role, state]);
+  async function save() {
+    setMessage("");
+    try {
+      download(await createBackup(state), `curiosity-lab-${role}-backup.json`);
+    } catch {
+      setMessage("The backup could not be prepared. Please try again.");
+    }
+  }
   async function select(file: File) {
     const request = ++revision.current;
     setCandidate(null);
     setBusy(true);
     setMessage("");
     try {
-      const next = await parseBackup(file, role);
+      const next = await readBackup(file, role);
       if (alive.current && request === revision.current) {
         setCandidate(next);
         setSource(file.name);
@@ -80,12 +98,12 @@ export function RecoveryPanel({
     setBusy(true);
     setMessage("");
     try {
-      await replaceWithRecovery(candidate, state);
-      onRestore(candidate);
+      await replaceWithRecovery(candidate.state, state, candidate.rooms);
+      onRestore(candidate.state);
       if (alive.current) {
         setCandidate(null);
         setMessage(
-          "Backup restored on this device. Your previous save is kept below. Nothing was uploaded.",
+          "Backup restored on this device. Your previous save is kept below.",
         );
         setCopies(await recoveryCopies(role));
       }
@@ -99,22 +117,21 @@ export function RecoveryPanel({
       if (alive.current) setBusy(false);
     }
   }
-  const current = saveCounts(state),
+  const current = saveCounts({ state, rooms }),
     incoming = candidate ? saveCounts(candidate) : null;
   return (
     <section className="recovery-panel" aria-label="Backup and recovery">
       <h2>Backup & recovery</h2>
       <p>
-        Download a backup to keep progress, creations, and recorded activity
-        outside this browser. Sharing choices and prepared copies are not
+        Download a backup to keep{" "}
+        {role === "play"
+          ? "every puzzle in progress, your music and laboratory work, creations, and recorded activity"
+          : "this app’s settings"}{" "}
+        outside this browser. Your family connection and sharing choice are not
         included.
       </p>
       <div className="actions">
-        <button
-          onClick={() => download(state, `curiosity-lab-${role}-backup.json`)}
-        >
-          Download JSON backup
-        </button>
+        <button onClick={() => void save()}>Download JSON backup</button>
         <button
           onClick={() =>
             download(
@@ -152,8 +169,8 @@ export function RecoveryPanel({
             <thead>
               <tr>
                 <th scope="col">Saved item</th>
-                <th scope="col">On this device</th>
-                <th scope="col">In this backup</th>
+                <th scope="col">Now</th>
+                <th scope="col">Backup</th>
               </tr>
             </thead>
             <tbody>
@@ -162,6 +179,13 @@ export function RecoveryPanel({
                 <td>{current.progress}</td>
                 <td>{incoming.progress}</td>
               </tr>
+              {role === "play" && (
+                <tr>
+                  <th scope="row">Puzzle, music and lab rooms</th>
+                  <td>{current.rooms ?? "—"}</td>
+                  <td>{incoming.rooms ?? "Not included"}</td>
+                </tr>
+              )}
               <tr>
                 <th scope="row">Creations</th>
                 <td>{current.creations}</td>
@@ -174,9 +198,18 @@ export function RecoveryPanel({
               </tr>
             </tbody>
           </table>
+          {role === "play" && incoming.rooms === null && (
+            <p>
+              This backup was made before v0.36.0. Killer Sudoku, Countdown, the
+              word puzzles, the music room and the laboratory bench will stay as
+              they are on this device.
+            </p>
+          )}
           <p>
             This replaces this app’s local save. A recovery copy of your current
-            save is kept first. Nothing is merged into your family or uploaded.
+            save is kept first.
+            {role === "play" &&
+              " If sharing is on, restored activity your family doesn’t have yet is shared with them."}
           </p>
           <div className="actions">
             <button
@@ -211,13 +244,13 @@ export function RecoveryPanel({
             <p>
               {new Date(copy.savedAt).toLocaleString()} ·{" "}
               {copy.state.creations.length} creations ·{" "}
-              {copy.state.sessions.length} recorded activities
+              {saveCounts(copy).activities} recorded activities
             </p>
             <button
               disabled={busy}
               onClick={() => {
                 revision.current++;
-                setCandidate(copy.state);
+                setCandidate({ state: copy.state, rooms: copy.rooms });
                 setSource("Previous local save");
                 setMessage("");
               }}
