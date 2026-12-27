@@ -426,7 +426,7 @@ test("settings stays local-only and selected controls remain readable", async ({
     (x, y) => y - x,
   );
   // The music room's own colour, with dark text on it in the dark theme.
-  expect(colors.background).toBe("rgb(231, 166, 200)");
+  expect(colors.background).toBe("rgb(244, 191, 217)");
   expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5);
   await page.screenshot({
     path: info.outputPath("music-dark.png"),

@@ -49,7 +49,10 @@ export function NameThatPiece({
   const [melodyOnly, setMelodyOnly] = useState(false);
   const record = useRecord();
   const [roundStart, setRoundStart] = useState(() => Date.now());
-  function file(outcome: "correct" | "incorrect" | "revealed", guess?: Excerpt) {
+  function file(
+    outcome: "correct" | "incorrect" | "revealed",
+    guess?: Excerpt,
+  ) {
     record({
       activity: "name-that-piece",
       item: piece.id,
@@ -65,7 +68,7 @@ export function NameThatPiece({
         clues: hint,
         slower,
         tuneOnly: melodyOnly,
-        heard: (progress.heard[piece.id] ?? 0),
+        heard: progress.heard[piece.id] ?? 0,
         ...(guess && guess.id !== piece.id ? { guessed: guess.id } : {}),
       },
     });
@@ -133,60 +136,6 @@ export function NameThatPiece({
 
   return (
     <div className="ntp">
-      <details
-        className="ntp-settings"
-        open={typeof window !== "undefined" && window.innerWidth > 700}
-      >
-        <summary>
-          {FAMILIES.find((f) => f.id === progress.family)?.label} ·{" "}
-          {progress.mode === "ear" ? "by ear" : "from the score"} ·{" "}
-          {progress.answer === "choices" ? "four choices" : "name it yourself"}
-        </summary>
-        <div className="segmented" role="group" aria-label="Collection">
-          {FAMILIES.map((f) => (
-            <button
-              key={f.id}
-              aria-pressed={progress.family === f.id}
-              onClick={() => onProgress({ ...progress, family: f.id })}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <div
-          className="segmented"
-          role="group"
-          aria-label="How to meet the piece"
-        >
-          <button
-            aria-pressed={progress.mode === "ear"}
-            onClick={() => onProgress({ ...progress, mode: "ear" })}
-          >
-            By ear
-          </button>
-          <button
-            aria-pressed={progress.mode === "score"}
-            onClick={() => onProgress({ ...progress, mode: "score" })}
-          >
-            From the score
-          </button>
-        </div>
-        <div className="segmented" role="group" aria-label="Answer style">
-          <button
-            aria-pressed={progress.answer === "choices"}
-            onClick={() => onProgress({ ...progress, answer: "choices" })}
-          >
-            Four choices
-          </button>
-          <button
-            aria-pressed={progress.answer === "reveal"}
-            onClick={() => onProgress({ ...progress, answer: "reveal" })}
-          >
-            Name it yourself
-          </button>
-        </div>
-      </details>
-
       <section className="ntp-round" aria-live="polite">
         {!revealed && (
           <>
@@ -247,10 +196,13 @@ export function NameThatPiece({
                 ))}
               </div>
             ) : (
-              <button className="big" onClick={() => {
+              <button
+                className="big"
+                onClick={() => {
                   setRevealed(true);
                   file("revealed");
-                }}>
+                }}
+              >
                 Reveal the piece
               </button>
             )}
@@ -326,6 +278,57 @@ export function NameThatPiece({
           </div>
         )}
       </section>
+      <details className="ntp-settings">
+        <summary>
+          Change the pieces ·{" "}
+          {FAMILIES.find((f) => f.id === progress.family)?.label} ·{" "}
+          {progress.mode === "ear" ? "by ear" : "from the score"} ·{" "}
+          {progress.answer === "choices" ? "four choices" : "name it yourself"}
+        </summary>
+        <div className="segmented" role="group" aria-label="Collection">
+          {FAMILIES.map((f) => (
+            <button
+              key={f.id}
+              aria-pressed={progress.family === f.id}
+              onClick={() => onProgress({ ...progress, family: f.id })}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <div
+          className="segmented"
+          role="group"
+          aria-label="How to meet the piece"
+        >
+          <button
+            aria-pressed={progress.mode === "ear"}
+            onClick={() => onProgress({ ...progress, mode: "ear" })}
+          >
+            By ear
+          </button>
+          <button
+            aria-pressed={progress.mode === "score"}
+            onClick={() => onProgress({ ...progress, mode: "score" })}
+          >
+            From the score
+          </button>
+        </div>
+        <div className="segmented" role="group" aria-label="Answer style">
+          <button
+            aria-pressed={progress.answer === "choices"}
+            onClick={() => onProgress({ ...progress, answer: "choices" })}
+          >
+            Four choices
+          </button>
+          <button
+            aria-pressed={progress.answer === "reveal"}
+            onClick={() => onProgress({ ...progress, answer: "reveal" })}
+          >
+            Name it yourself
+          </button>
+        </div>
+      </details>
     </div>
   );
 }

@@ -8,7 +8,9 @@ A calm, adult-respectful collection of puzzles, music, and microscopy. One React
 
 These URLs become live when the Pages workflow deploys successfully. The repository URL deliberately retains its existing spelling, `curiousity-lab`; product branding is **Curiosity Lab**.
 
-## Current release · v0.32.0
+## Current release · v0.35.0
+
+**Play, easier to see and use.** Play is redesigned for someone with glaucoma: high contrast, matte backgrounds, large boards, and controls beside the puzzle. The puzzles are as hard as before. See the changelog.
 
 **A new look.** Light and dark themes (or follow the device), a typeface designed for low-vision readers, and a colour for each room. See the changelog.
 

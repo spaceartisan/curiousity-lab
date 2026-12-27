@@ -22,6 +22,8 @@ export interface LabProgress {
   diffs: DiffRecord[];
   /** Work in progress so a case can be left and resumed. */
   benchDraft?: { caseId: string; seen: string[]; ordered: TestId[] };
+  /** Unfinished blood counts, by case, so none is lost by leaving the room. */
+  diffDrafts?: Record<string, CellType[]>;
 }
 
 const KEY = "curiosity-lab:lab-room:v1";

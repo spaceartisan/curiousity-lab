@@ -1,3 +1,18 @@
+# v0.35.0 — Play, easier to see and use
+
+Play is redesigned for someone with glaucoma. The puzzles are exactly as hard as before; Companion and Insights look the same.
+
+- **Contrast and glare:** Play text is at least 7:1 in both themes (a test checks the palette). Backgrounds are matte, with no blur, gradients or shadows, and nothing is dimmed to show that it is unavailable. Selected things change fill, outline and weight, not just colour.
+- **Size:** larger type throughout, 56px main buttons, and boards that fill the screen. The Larger text setting now also enlarges Killer Sudoku's clue numbers.
+- **Controls next to the board:** number and letter keys stay in view under the puzzle, or beside it with an iPad on its side. A line above them says what is selected.
+- **Home:** one column of large choices, with a button to continue the last activity.
+- **Sudoku and Killer Sudoku:** the selected row, column, cage and matching numbers are shaded (Sudoku's can be switched off).
+- **Cryptogram:** a letter is always ready to fill, arrows step between letters, a moved letter is announced, and a keyboard works.
+- **Word Ladder:** tap the letter to change, then its replacement. Typing the whole word is still there.
+- **Letter Hive:** works from a keyboard.
+- **Music:** bigger notation that follows along, the next key fully lit and named, and playing a piece turns sound on.
+- **Fixed:** unfinished blood counts and Countdown steps are kept when leaving. Pause, Finish and New activity appear only where they act on the game showing, so Countdown no longer counts as Sudoku.
+
 # v0.34.0 — A new look, with light and dark themes
 
 - **Themes:** Light, Dark, or Match this device (the new default). A sun/moon button in the header switches instantly; Settings → Theme has all three. Every text colour pair meets WCAG AA (most exceed 6:1) and control borders meet 3:1, in both themes.

@@ -12,7 +12,16 @@ import {
 import { loadRepertoire, type Excerpt } from "./repertoire";
 import { usePlayer } from "./usePlayer";
 
+import { keep, remember } from "../puzzles/util";
+import { Tabs, useActivityNotice, type RoomProps } from "../puzzles/Rooms";
+
 type Room = "name" | "play" | "piano" | "exercises";
+const ROOMS: [Room, string][] = [
+  ["name", "Name that piece"],
+  ["play", "Play it yourself"],
+  ["piano", "Piano"],
+  ["exercises", "Earlier exercises"],
+];
 
 export function MusicRoom({
   sound,
@@ -20,7 +29,8 @@ export function MusicRoom({
   onSoundChange,
   onVolumeChange,
   exercises,
-}: {
+  ...props
+}: RoomProps & {
   sound: boolean;
   volume: number;
   onSoundChange: (on: boolean) => void;
@@ -30,18 +40,35 @@ export function MusicRoom({
 }) {
   // A gift from the family can ask to open a particular piece.
   const [gifted] = useState(() => takeOpen("piece"));
-  const [room, setRoom] = useState<Room>(gifted ? "play" : "name");
+  const [room, setRoom] = useState<Room>(() =>
+    gifted ? "play" : remember("music-room-tab", { tab: "name" as Room }).tab,
+  );
   const [pieces, setPieces] = useState<Excerpt[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [progress, setProgress] = useState<MusicRoomProgress>(readProgress);
   const [practice, setPractice] = useState<Excerpt | null>(null);
-  const player = usePlayer(volume, sound);
+  const speaker = usePlayer(volume, sound);
+  // Asking to hear something is asking for sound, so turn it on.
+  const player: typeof speaker = {
+    ...speaker,
+    play: (excerpt, options) => {
+      if (!sound) onSoundChange(true);
+      return speaker.play(excerpt, options);
+    },
+  };
+  useActivityNotice(
+    props,
+    "music",
+    ROOMS.find(([id]) => id === room)![1],
+    room === "exercises",
+  );
 
   useEffect(() => {
     loadRepertoire().then(
       (list) => {
         setPieces(list);
-        if (gifted) setPractice(list.find((p) => p.id === gifted) ?? null);
+        const wanted = gifted ?? remember("practice-piece", { id: "" }).id;
+        setPractice(list.find((p) => p.id === wanted) ?? null);
       },
       () => setFailed(true),
     );
@@ -53,55 +80,17 @@ export function MusicRoom({
   const go = (r: Room) => {
     player.stop();
     setRoom(r);
+    keep("music-room-tab", { tab: r });
+  };
+
+  const choosePractice = (p: Excerpt) => {
+    setPractice(p);
+    keep("practice-piece", { id: p.id });
   };
 
   return (
     <div className="music-room">
-      <div className="music-room-bar">
-        <div className="segmented" role="tablist" aria-label="Music room">
-          {(
-            [
-              ["name", "Name that piece"],
-              ["play", "Play it yourself"],
-              ["piano", "Piano"],
-              ["exercises", "Earlier exercises"],
-            ] as [Room, string][]
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={room === id}
-              aria-pressed={room === id}
-              onClick={() => go(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {room !== "exercises" && (
-          <div className="music-volume">
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={sound}
-                onChange={(e) => onSoundChange(e.target.checked)}
-              />
-              Sound
-            </label>
-            <label>
-              Volume{" "}
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={volume}
-                onChange={(e) => onVolumeChange(Number(e.target.value))}
-              />
-            </label>
-          </div>
-        )}
-      </div>
+      <Tabs label="Music room" tabs={ROOMS} value={room} onChange={go} />
       {!sound && room !== "exercises" && (
         <p className="notice">
           Sound is off.{" "}
@@ -123,7 +112,7 @@ export function MusicRoom({
           onProgress={update}
           player={player}
           onPlayYourself={(p) => {
-            setPractice(p);
+            choosePractice(p);
             go("play");
           }}
         />
@@ -133,12 +122,40 @@ export function MusicRoom({
           key={(practice ?? pieces[0]).id}
           piece={practice ?? pieces[0]}
           pieces={pieces}
-          onPiece={setPractice}
+          onPiece={choosePractice}
           player={player}
         />
       )}
       {room === "piano" && <FreePiano />}
-      {room === "exercises" && exercises}
+      {room === "exercises" && (
+        <>
+          {exercises}
+          {props.sessionBar}
+        </>
+      )}
+      {room !== "exercises" && (
+        <div className="music-volume">
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={sound}
+              onChange={(e) => onSoundChange(e.target.checked)}
+            />
+            Sound
+          </label>
+          <label>
+            Volume{" "}
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={volume}
+              onChange={(e) => onVolumeChange(Number(e.target.value))}
+            />
+          </label>
+        </div>
+      )}
       {room !== "exercises" && (
         <p className="ntp-source">
           Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0).

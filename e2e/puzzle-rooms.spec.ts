@@ -20,7 +20,10 @@ test("numbers and words rooms play offline-ready new puzzles", async ({
   await page.goto("/curiousity-lab/play/");
   await page.getByRole("button", { name: /Words/ }).click();
   await page.getByRole("tab", { name: "Word Ladder" }).click();
-  for (const w of ["heal", "teal", "tell", "tall", "tail"]) {
+  await page.getByRole("button", { name: "Letter 4, D" }).click();
+  await page.getByRole("button", { name: "L", exact: true }).click();
+  await page.getByText("Type the whole word instead").click();
+  for (const w of ["teal", "tell", "tall", "tail"]) {
     await page.getByLabel("Next word").fill(w);
     await page.getByRole("button", { name: "Add", exact: true }).click();
   }

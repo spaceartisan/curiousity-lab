@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRecord } from "../activity/recorder";
 import { QUOTATIONS, type Quotation } from "../content/quotations";
 import { hashString, keep, remember, seeded } from "./util";
@@ -36,15 +42,31 @@ export function Cryptogram() {
   const plain = quote.text.toUpperCase();
   const cipher = plain.replace(/[A-Z]/g, (c) => key[c]);
   const guesses = saved.guesses[quote.id] ?? {};
-  const [active, setActive] = useState<string | null>(null);
+  const [chosen, setActive] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const [showAuthor, setShowAuthor] = useState(false);
   const record = useRecord();
   const usage = useRef({ id: "", start: Date.now(), reveals: 0, filed: false });
-  if (usage.current.id !== quote.id) usage.current = { id: quote.id, start: Date.now(), reveals: 0, filed: saved.solved.includes(quote.id) };
+  if (usage.current.id !== quote.id)
+    usage.current = {
+      id: quote.id,
+      start: Date.now(),
+      reveals: 0,
+      filed: saved.solved.includes(quote.id),
+    };
   const cipherToPlain = Object.fromEntries(
     Object.entries(key).map(([p, c]) => [c, p]),
   );
   const used = [...new Set(cipher.replace(/[^A-Z]/g, ""))];
+  // Always have a letter in hand, so the keys below are ready at once.
+  const active =
+    chosen && used.includes(chosen)
+      ? chosen
+      : (used.find((c) => !guesses[c]) ?? used[0]);
+  const step = (by: number) => {
+    setNote("");
+    setActive(used[(used.indexOf(active) + by + used.length) % used.length]);
+  };
   const solved = used.every((c) => guesses[c] === cipherToPlain[c]);
   const wasSolved = useRef(solved);
   useEffect(() => {
@@ -56,7 +78,12 @@ export function Cryptogram() {
         title: `${quote.author}: “${quote.text.slice(0, 60)}${quote.text.length > 60 ? "…" : ""}”`,
         outcome: "solved",
         seconds: (Date.now() - usage.current.start) / 1000,
-        detail: { theme: quote.theme, revealed: usage.current.reveals, letters: used.length, authorShown: showAuthor },
+        detail: {
+          theme: quote.theme,
+          revealed: usage.current.reveals,
+          letters: used.length,
+          authorShown: showAuthor,
+        },
       });
     }
     wasSolved.current = solved;
@@ -70,9 +97,13 @@ export function Cryptogram() {
     keep("cryptogram:v1", next);
   }
   function guess(letter: string) {
-    if (!active || solved) return;
+    if (solved) return;
     const next = { ...guesses };
-    for (const [c, g] of Object.entries(next)) if (g === letter) delete next[c];
+    const from = Object.keys(next).find(
+      (c) => letter && c !== active && next[c] === letter,
+    );
+    if (from) delete next[from];
+    setNote(from ? `${letter} moved here from ${from}.` : "");
     if (letter) next[active] = letter;
     else delete next[active];
     const nowSolved = used.every((c) => next[c] === cipherToPlain[c]);
@@ -84,24 +115,45 @@ export function Cryptogram() {
           ? [...saved.solved, quote.id]
           : saved.solved,
     });
-    const nextBlank = used.find((c) => !next[c] && c !== active);
+    const at = used.indexOf(active);
+    const nextBlank = [...used.slice(at + 1), ...used.slice(0, at)].find(
+      (c) => !next[c],
+    );
     if (letter && nextBlank) setActive(nextBlank);
   }
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        solved ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        (e.target instanceof HTMLElement &&
+          e.target.matches("input, select, textarea, [role=tab]"))
+      )
+        return;
+      if (/^[a-z]$/i.test(e.key)) guess(e.key.toUpperCase());
+      else if (e.key === "Backspace" || e.key === "Delete") guess("");
+      else if (e.key === "ArrowRight") step(1);
+      else if (e.key === "ArrowLeft") step(-1);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const words = cipher.split(" ");
+  const longest = Math.max(
+    ...words.map((w) => w.replace(/[^A-Z]/g, "").length),
+  );
   return (
     <div className="crypto">
-      <p className="muted">
-        Each letter stands for a different one. Choose a letter in the puzzle,
-        then the letter you think it hides; it fills in everywhere.
-      </p>
-      <p className="crypto-theme">
-        {quote.theme} ·{" "}
-        {showAuthor || solved
-          ? `${quote.author}, ${quote.source}`
-          : "author hidden"}
-      </p>
-      <div className="crypto-text" aria-live="polite">
+      <div
+        className="crypto-text"
+        style={{ "--longest": longest } as CSSProperties}
+      >
         {words.map((word, w) => (
           <span key={w} className="crypto-word">
             {word.split("").map((ch, i) =>
@@ -113,7 +165,10 @@ export function Cryptogram() {
                     active === ch ? "active" : "",
                     guesses[ch] ? "filled" : "",
                   ].join(" ")}
-                  onClick={() => setActive(ch)}
+                  onClick={() => {
+                    setActive(ch);
+                    setNote("");
+                  }}
                   aria-label={`Cipher ${ch}${guesses[ch] ? `, guessed ${guesses[ch]}` : ""}`}
                 >
                   <span className="crypto-guess">{guesses[ch] ?? ""}</span>
@@ -128,29 +183,50 @@ export function Cryptogram() {
           </span>
         ))}
       </div>
-      {!solved && (
-        <div className="crypto-keys" role="group" aria-label="Letters">
-          {ALPHABET.split("").map((l) => (
-            <button
-              key={l}
-              disabled={!active}
-              className={Object.values(guesses).includes(l) ? "used" : ""}
-              onClick={() => guess(l)}
-            >
-              {l}
+      {solved ? (
+        <p className="piy-status" aria-live="polite">
+          Solved. “{quote.text}” — {quote.author}
+        </p>
+      ) : (
+        <div className="dock crypto-dock">
+          <div className="crypto-now">
+            <button onClick={() => step(-1)} aria-label="Previous letter">
+              ‹
             </button>
-          ))}
-          <button disabled={!active} onClick={() => guess("")}>
-            Clear
-          </button>
+            <p aria-live="polite">
+              <strong>
+                {active} = {guesses[active] ?? "?"}
+              </strong>
+              <span>
+                {note ||
+                  `appears ${counts[active]} time${counts[active] === 1 ? "" : "s"}`}
+              </span>
+            </p>
+            <button onClick={() => step(1)} aria-label="Next letter">
+              ›
+            </button>
+          </div>
+          <div className="crypto-keys" role="group" aria-label="Letters">
+            {ALPHABET.split("").map((l) => (
+              <button
+                key={l}
+                className={Object.values(guesses).includes(l) ? "used" : ""}
+                onClick={() => guess(l)}
+              >
+                {l}
+              </button>
+            ))}
+            <button className="wide" onClick={() => guess("")}>
+              Clear
+            </button>
+          </div>
         </div>
       )}
-      <p className="piy-status" aria-live="polite">
-        {solved
-          ? `Solved. “${quote.text}” — ${quote.author}`
-          : active
-            ? `${active} appears ${counts[active]} time${counts[active] === 1 ? "" : "s"}.`
-            : "Choose a letter in the puzzle to begin."}
+      <p className="crypto-theme">
+        {quote.theme} ·{" "}
+        {showAuthor || solved
+          ? `${quote.author}, ${quote.source}`
+          : "author hidden"}
       </p>
       <div className="actions">
         {!solved && (
@@ -164,6 +240,7 @@ export function Cryptogram() {
                     : used.find((c) => guesses[c] !== cipherToPlain[c]);
                 if (!target) return;
                 setActive(target);
+                setNote("");
                 const next = { ...guesses };
                 for (const [c, g] of Object.entries(next))
                   if (g === cipherToPlain[target]) delete next[c];
@@ -182,10 +259,7 @@ export function Cryptogram() {
             >
               Reveal a letter
             </button>
-            <button
-              onClick={() => setShowAuthor(true)}
-              disabled={showAuthor}
-            >
+            <button onClick={() => setShowAuthor(true)} disabled={showAuthor}>
               Show the author
             </button>
           </>
@@ -194,6 +268,7 @@ export function Cryptogram() {
           className={solved ? "primary" : ""}
           onClick={() => {
             setActive(null);
+            setNote("");
             setShowAuthor(false);
             persist({ ...saved, index: saved.index + 1 });
           }}
@@ -201,6 +276,10 @@ export function Cryptogram() {
           Another quotation
         </button>
       </div>
+      <p className="muted">
+        Each letter stands for a different one. Choose a letter in the puzzle,
+        then the letter you think it hides; it fills in everywhere.
+      </p>
     </div>
   );
 }

@@ -70,7 +70,9 @@ export function Keyboard({
             }}
             aria-label={noteName(m)}
           >
-            {(labels === "all" || (labels === "c-only" && m % 12 === 0)) && (
+            {(labels === "all" ||
+              m === target ||
+              (labels === "c-only" && m % 12 === 0)) && (
               <span>{noteName(m)}</span>
             )}
           </button>
@@ -96,7 +98,9 @@ export function Keyboard({
                 }
               }}
               aria-label={noteName(m + 1)}
-            />
+            >
+              {m + 1 === target && <span>{noteName(m + 1)}</span>}
+            </button>
           ) : null,
         )}
       </div>

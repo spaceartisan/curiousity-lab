@@ -88,18 +88,6 @@ export function Connections({
   const groupSelected = left[0]?.words.every((w) => d.selected.includes(w));
   return (
     <div className="connections-workspace">
-      <label className="connections-challenge">
-        Challenge{" "}
-        <select
-          aria-label="Word Connections challenge"
-          value={tier}
-          onChange={(e) => changeChallenge(e.target.value as ConnectionsTier)}
-        >
-          <option>Classic</option>
-          <option>Challenging</option>
-          <option>Medical</option>
-        </select>
-      </label>
       <h2>{pack.title}</h2>
       <p>
         {d.solved.length} of {pack.groups.length} connections found · Puzzle{" "}
@@ -114,28 +102,6 @@ export function Connections({
           available after a group is solved.
         </p>
       )}
-      <details>
-        <summary>How to play & get help</summary>
-        <p>
-          Classic groups use direct categories. Challenging groups may use
-          compound words, phrases, alternate meanings or sounds. A plausible
-          grouping may leave other words without a match; consider the full
-          board. Wordplay can use one word or a phrase with spaces. Medical
-          boards mix roots or prefixes; a word can contain more than one
-          meaningful part. Look for four groups that cover the whole board.
-        </p>
-        <p>
-          Select a word to add it; select it again to remove it. You can choose
-          up to four words. Clear selection or press Escape to start your
-          selection again.
-        </p>
-        <p>
-          Hints can name a category, show one word, then select all four words
-          for you. Undo last connection brings back the most recently solved
-          group while a puzzle is in progress. Replay this puzzle starts a fresh
-          attempt on the same board.
-        </p>
-      </details>
       <div className="solved-groups">
         {pack.groups
           .filter((g) => d.solved.includes(g.title))
@@ -205,7 +171,10 @@ export function Connections({
           </button>
         ))}
       </div>
-      <div className="actions">
+      <p role="status">
+        {complete ? "You found all four connections." : message}
+      </p>
+      <div className="actions connect-actions">
         <button
           className="primary"
           disabled={complete || d.selected.length !== 4}
@@ -258,9 +227,40 @@ export function Connections({
         {repeat && <button onClick={repeat}>Replay this puzzle</button>}
         <button onClick={replay}>Another puzzle</button>
       </div>
-      <p role="status">
-        {complete ? "You found all four connections." : message}
-      </p>
+      <label className="connections-challenge">
+        Challenge{" "}
+        <select
+          aria-label="Word Connections challenge"
+          value={tier}
+          onChange={(e) => changeChallenge(e.target.value as ConnectionsTier)}
+        >
+          <option>Classic</option>
+          <option>Challenging</option>
+          <option>Medical</option>
+        </select>
+      </label>
+      <details>
+        <summary>How to play & get help</summary>
+        <p>
+          Classic groups use direct categories. Challenging groups may use
+          compound words, phrases, alternate meanings or sounds. A plausible
+          grouping may leave other words without a match; consider the full
+          board. Wordplay can use one word or a phrase with spaces. Medical
+          boards mix roots or prefixes; a word can contain more than one
+          meaningful part. Look for four groups that cover the whole board.
+        </p>
+        <p>
+          Select a word to add it; select it again to remove it. You can choose
+          up to four words. Clear selection or press Escape to start your
+          selection again.
+        </p>
+        <p>
+          Hints can name a category, show one word, then select all four words
+          for you. Undo last connection brings back the most recently solved
+          group while a puzzle is in progress. Replay this puzzle starts a fresh
+          attempt on the same board.
+        </p>
+      </details>
     </div>
   );
 }
@@ -327,26 +327,11 @@ export function WordSearch({
       <p id="word-search-instructions">
         Find the listed words by selecting their first and last letters.
       </p>
-      <p className="muted search-scroll-help">
-        On a small screen, slide the board sideways to see all columns.
+      <p role="status">
+        {d.found.length === pack.words.length
+          ? "You found all eight words. You can replay or try another puzzle."
+          : message}
       </p>
-      <details>
-        <summary>How to play & get help</summary>
-        <p>
-          Select in either direction. Arrow keys move between letters; Enter or
-          Space selects, and Escape clears the selection.
-        </p>
-        <p>
-          Found words stay marked. Undo last word returns the most recently
-          found word to the list while this puzzle is in progress. You can find
-          it again whenever you like. Hints outline a real first letter.
-        </p>
-        <p>
-          There is no time limit or limit on tries. Replay this puzzle starts a
-          fresh attempt on the same board after completion, or whenever you want
-          to begin again.
-        </p>
-      </details>
       <div className="search-layout">
         <div className="search-board-scroll">
           <div
@@ -454,11 +439,23 @@ export function WordSearch({
         <button onClick={replay}>Another puzzle</button>
         {repeat && <button onClick={repeat}>Replay this puzzle</button>}
       </div>
-      <p role="status">
-        {d.found.length === pack.words.length
-          ? "You found all eight words. You can replay or try another puzzle."
-          : message}
-      </p>
+      <details>
+        <summary>How to play & get help</summary>
+        <p>
+          Select in either direction. Arrow keys move between letters; Enter or
+          Space selects, and Escape clears the selection.
+        </p>
+        <p>
+          Found words stay marked. Undo last word returns the most recently
+          found word to the list while this puzzle is in progress. You can find
+          it again whenever you like. Hints outline a real first letter.
+        </p>
+        <p>
+          There is no time limit or limit on tries. Replay this puzzle starts a
+          fresh attempt on the same board after completion, or whenever you want
+          to begin again.
+        </p>
+      </details>
     </>
   );
 }

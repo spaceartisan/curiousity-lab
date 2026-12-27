@@ -38,7 +38,8 @@ export function LetterHive({ hives }: { hives: Hive[] }) {
   const [reveal, setReveal] = useState(false);
   const record = useRecord();
   const opened = useRef({ id: hive.id, at: Date.now() });
-  if (opened.current.id !== hive.id) opened.current = { id: hive.id, at: Date.now() };
+  if (opened.current.id !== hive.id)
+    opened.current = { id: hive.id, at: Date.now() };
   // File progress when she leaves the hive too, not only via "Another hive".
   const latest = useRef<() => void>(() => {});
   // Survives remounts so the same words are never filed twice.
@@ -100,12 +101,25 @@ export function LetterHive({ hives }: { hives: Hive[] }) {
     });
   };
   const letters = [hive.center, ...outer];
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const at = e.target instanceof HTMLElement ? e.target : null;
+      if (e.metaKey || e.ctrlKey || e.altKey || at?.matches("input, select"))
+        return;
+      if (letters.includes(e.key.toLowerCase()))
+        setWord((w) => w + e.key.toUpperCase());
+      else if (e.key === "Backspace") setWord((w) => w.slice(0, -1));
+      // Enter still presses any other focused button.
+      else if (e.key === "Enter" && word && !at?.matches("button:not(.hex)"))
+        submit();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   return (
     <div className="hive">
-      <p className="muted">
-        Make words of four or more letters. Every word must use the center
-        letter; letters can repeat. One word uses all seven.
-      </p>
       <div className="hive-word" aria-live="polite">
         {word.split("").map((c, i) => (
           <span
@@ -205,6 +219,10 @@ export function LetterHive({ hives }: { hives: Hive[] }) {
           ))}
         </ul>
       )}
+      <p className="muted">
+        Make words of four or more letters. Every word must use the center
+        letter; letters can repeat. One word uses all seven.
+      </p>
       <p className="ntp-source">
         Word lists from SCOWL (Kevin Atkinson), common words only.
       </p>

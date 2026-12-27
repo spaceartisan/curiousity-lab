@@ -39,15 +39,37 @@ export function Countdown({ rounds }: { rounds: CountdownRound[] }) {
   );
   const round = rounds[saved.index % rounds.length];
   const fresh = () => round.numbers.map((value, id) => ({ id, value }));
-  const [tiles, setTiles] = useState<Tile[]>(fresh);
-  const [steps, setSteps] = useState<{ step: Step; before: Tile[] }[]>([]);
+  // Steps survive leaving the room; they belong to one round only.
+  const [kept] = useState(() => {
+    const work = remember("countdown:work", {
+      id: "",
+      tiles: [] as Tile[],
+      steps: [] as { step: Step; before: Tile[] }[],
+    });
+    return work.id === round.id && work.steps.length ? work : null;
+  });
+  const [tiles, setTiles] = useState<Tile[]>(kept?.tiles ?? fresh());
+  const [steps, setSteps] = useState<{ step: Step; before: Tile[] }[]>(
+    kept?.steps ?? [],
+  );
+  useEffect(() => {
+    keep("countdown:work", { id: round.id, tiles, steps });
+  }, [round.id, tiles, steps]);
   const [pick, setPick] = useState<{ tile?: Tile; op?: Op }>({});
   const [message, setMessage] = useState("");
   const [shown, setShown] = useState(false);
   const [seconds, setSeconds] = useState(30);
   const record = useRecord();
-  const filed = useRef({ id: "", start: Date.now() });
-  function file(outcome: "solved" | "revealed" | "stopped", stepCount: number, best: number) {
+  const filed = useRef({
+    id: kept?.tiles.some((t) => t.value === round.target) ? round.id : "",
+    start: Date.now(),
+  });
+  const shownRound = useRef(round.id);
+  function file(
+    outcome: "solved" | "revealed" | "stopped",
+    stepCount: number,
+    best: number,
+  ) {
     if (filed.current.id === round.id) return;
     filed.current.id = round.id;
     record({
@@ -56,11 +78,18 @@ export function Countdown({ rounds }: { rounds: CountdownRound[] }) {
       title: `Countdown · target ${round.target}`,
       outcome,
       seconds: (Date.now() - filed.current.start) / 1000,
-      detail: { steps: stepCount, away: best, clock: saved.clock, large: round.numbers.filter((n) => n >= 25).length },
+      detail: {
+        steps: stepCount,
+        away: best,
+        clock: saved.clock,
+        large: round.numbers.filter((n) => n >= 25).length,
+      },
     });
   }
 
   useEffect(() => {
+    if (shownRound.current === round.id) return;
+    shownRound.current = round.id;
     setTiles(fresh());
     setSteps([]);
     setPick({});
@@ -132,10 +161,6 @@ export function Countdown({ rounds }: { rounds: CountdownRound[] }) {
 
   return (
     <div className="countdown">
-      <p className="muted">
-        Reach the target using any of the six numbers, once each, with + − × ÷.
-        Every step must give a whole, positive number.
-      </p>
       <div className="cd-target" aria-live="polite">
         <span>Target</span>
         <strong>{round.target}</strong>
@@ -247,6 +272,10 @@ export function Countdown({ rounds }: { rounds: CountdownRound[] }) {
         />
         Play against the 30-second clock
       </label>
+      <p className="muted">
+        Reach the target using any of the six numbers, once each, with + − × ÷.
+        Every step must give a whole, positive number.
+      </p>
     </div>
   );
 }

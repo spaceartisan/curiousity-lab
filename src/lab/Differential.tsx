@@ -43,9 +43,11 @@ export function Differential({
               <strong>{c.title}</strong>
               <span>{c.patient}</span>
               <small>
-                {progress.diffs.some((d) => d.caseId === c.id)
-                  ? "Counted · count again"
-                  : `WBC ${c.wbc} × 10⁹/L`}
+                {progress.diffDrafts?.[c.id]?.length
+                  ? `In progress · ${progress.diffDrafts[c.id].length} cells counted`
+                  : progress.diffs.some((d) => d.caseId === c.id)
+                    ? "Counted · count again"
+                    : `WBC ${c.wbc} × 10⁹/L`}
               </small>
             </button>
           ))}
@@ -62,10 +64,18 @@ export function Differential({
       key={active.id}
       c={active}
       sound={sound}
+      initialCalls={progress.diffDrafts?.[active.id] ?? []}
+      onCalls={(calls) =>
+        onProgress({
+          ...progress,
+          diffDrafts: { ...progress.diffDrafts, [active.id]: calls },
+        })
+      }
       onClose={() => setActive(null)}
       onDone={(counts, agreement) =>
         onProgress({
           ...progress,
+          diffDrafts: { ...progress.diffDrafts, [active.id]: [] },
           diffs: [
             ...progress.diffs,
             {
@@ -84,11 +94,15 @@ export function Differential({
 function Counter({
   c,
   sound,
+  initialCalls,
+  onCalls,
   onClose,
   onDone,
 }: {
   c: HemeCase;
   sound: boolean;
+  initialCalls: CellType[];
+  onCalls: (calls: CellType[]) => void;
   onClose: () => void;
   onDone: (
     counts: Partial<Record<CellType, number>>,
@@ -96,7 +110,7 @@ function Counter({
   ) => void;
 }) {
   const slide = useMemo(() => buildSlide(c, c.id.length * 7919 + 17), [c]);
-  const [calls, setCalls] = useState<CellType[]>([]);
+  const [calls, setCalls] = useState<CellType[]>(initialCalls);
   const record = useRecord();
   const [opened] = useState(() => Date.now());
   const wbcCounted = calls.filter((t) => t !== "nrbc").length;
@@ -120,7 +134,8 @@ function Counter({
         if (next.filter((t) => t !== "nrbc").length === 100 && type !== "nrbc")
           strike(96, ctx.currentTime + 0.05, 1.6, 90);
       });
-    if (next.length === slide.length) {
+    if (next.length < slide.length) onCalls(next);
+    else {
       const agree = next.filter((t, i) => t === slide[i].type).length;
       const agreement = Math.round((agree / slide.length) * 100);
       onDone(tally(next), agreement);
@@ -141,6 +156,13 @@ function Counter({
     }
   }
 
+  function undo() {
+    if (finished || !calls.length) return;
+    const next = calls.slice(0, -1);
+    setCalls(next);
+    onCalls(next);
+  }
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (
@@ -152,29 +174,32 @@ function Counter({
       if (k) {
         e.preventDefault();
         call(k.id);
-      } else if (e.key === "Backspace") setCalls((c) => c.slice(0, -1));
+      } else if (e.key === "Backspace") undo();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const requisition = (
+    <section className="requisition">
+      <p className="eyebrow">CBC with manual differential</p>
+      <dl>
+        <dt>Patient</dt>
+        <dd>{c.patient}</dd>
+        <dt>History</dt>
+        <dd>{c.history}</dd>
+        <dt>WBC</dt>
+        <dd>{c.wbc} × 10⁹/L</dd>
+      </dl>
+    </section>
+  );
   return (
     <div className="diff">
       <button className="back-button" onClick={onClose}>
         ← All smears
       </button>
-      <section className="requisition">
-        <p className="eyebrow">CBC with manual differential</p>
-        <h2>{c.title}</h2>
-        <dl>
-          <dt>Patient</dt>
-          <dd>{c.patient}</dd>
-          <dt>History</dt>
-          <dd>{c.history}</dd>
-          <dt>WBC</dt>
-          <dd>{c.wbc} × 10⁹/L</dd>
-        </dl>
-      </section>
+      <h2>{c.title}</h2>
+      {finished && requisition}
 
       {!finished ? (
         <section className="diff-scope">
@@ -185,7 +210,7 @@ function Counter({
             </p>
           </div>
           <div
-            className="diff-keys"
+            className="diff-keys dock"
             role="group"
             aria-label="Differential counter"
           >
@@ -197,10 +222,7 @@ function Counter({
             ))}
           </div>
           <div className="actions">
-            <button
-              onClick={() => setCalls(calls.slice(0, -1))}
-              disabled={!calls.length}
-            >
+            <button onClick={undo} disabled={!calls.length}>
               Undo last cell
             </button>
           </div>
@@ -215,6 +237,7 @@ function Counter({
           onClose={onClose}
         />
       )}
+      {!finished && requisition}
     </div>
   );
 }

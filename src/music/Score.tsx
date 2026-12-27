@@ -17,11 +17,14 @@ export function Score({
   tempo,
   beat = -1,
   label,
+  follow = false,
 }: {
   abc: string;
   tempo: number;
   beat?: number;
   label: string;
+  /** Keep the sounding notes in the upper part of the screen. */
+  follow?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const timings = useRef<NoteTimingEvent[]>([]);
@@ -50,12 +53,15 @@ export function Score({
     loadAbcjs()
       .then((abcjs) => {
         if (!live) return;
-        const perLine = width < 520 ? 2 : width < 820 ? 3 : 4;
+        // Engrave onto a narrower page, then scale up: larger notes and staves.
+        const zoom = width < 520 ? 1.25 : 1.4;
+        const page = Math.max(230, (width - 30) / zoom);
+        const perLine = page < 400 ? 1 : page < 640 ? 2 : 3;
         const [tune] = abcjs.renderAbc(el, abc, {
           add_classes: true,
           foregroundColor: "currentColor",
           responsive: "resize",
-          staffwidth: Math.max(280, width - 30),
+          staffwidth: page,
           paddingleft: 0,
           paddingright: 0,
           paddingtop: 4,
@@ -95,7 +101,15 @@ export function Score({
         e.classList.add("score-playing");
         lit.current.push(e);
       }
-  }, [beat, tempo]);
+    const at = follow && lit.current[0]?.getBoundingClientRect();
+    if (at && (at.top < 60 || at.bottom > window.innerHeight * 0.5))
+      window.scrollBy({
+        top: at.top - window.innerHeight * 0.2,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+  }, [beat, tempo, follow]);
 
   return (
     <div className="score" ref={host} role="img" aria-label={label}>
