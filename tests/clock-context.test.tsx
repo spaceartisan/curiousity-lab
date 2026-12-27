@@ -42,12 +42,6 @@ import {
   summarizeContexts,
 } from "../src/insights/review";
 import { sessionTimeline, timelineExport } from "../src/insights/timeline";
-import {
-  clearAllPreparations,
-  saveChoices,
-  prepareSessions,
-  readPreparation,
-} from "../src/sharing/local";
 const metadata: ClockObservation = {
   version: 1,
   algorithm: CLOCK_ALGORITHM,
@@ -71,7 +65,6 @@ const draft = (): Draft => ({
 beforeEach(async () => {
   await clearState("play");
   await clearRecovery("play");
-  await clearAllPreparations();
 });
 afterEach(() => vi.restoreAllMocks());
 it("checks forward/backward wall shifts, suspension gaps and zone changes without keeping raw readings", () => {
@@ -223,30 +216,6 @@ it("reload and restore mark unfinished observations partial; finalized records a
     withTiming(s.drafts.music!, { ...s.preferences, history: false }),
   ).not.toHaveProperty("clock");
 });
-it("prepares exact clock context only for Insights, leaving Companion coarse summaries unchanged", async () => {
-  const scope = {
-    projectId: "synthetic-project",
-    uid: "synthetic-play",
-    familyId: "synthetic-family",
-    subjectId: "synthetic-subject",
-    role: "play" as const,
-  };
-  await saveChoices(scope, {
-    trusted: true,
-    insights: true,
-    companion: true,
-    future: false,
-  });
-  const s = { ...fictionalReview().sessions[0], clock: metadata };
-  await prepareSessions(scope, [s], "explicit-history");
-  const r = (await readPreparation(scope)).records;
-  expect(r.find((x) => x.channel === "insights")?.payload).toMatchObject({
-    clock: metadata,
-  });
-  expect(r.find((x) => x.channel === "companion")?.payload).not.toHaveProperty(
-    "clock",
-  );
-});
 it("actual app saves clock shifts, reloads partial drafts, and never rewrites a filed session", async () => {
   let mono = 0,
     wall = Date.parse("2026-10-11T12:00:00Z");
@@ -257,7 +226,9 @@ it("actual app saves clock shifts, reloads partial drafts, and never rewrites a 
   s.preferences.welcomeDone = true;
   await saveState(s);
   const mounted = render(<App appRole="play" />);
-  fireEvent.click(await screen.findByRole("button", { name: /^Music Name the piece/ }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /^Music Name the piece/ }),
+  );
   fireEvent.click(
     await screen.findByRole("tab", { name: "Earlier exercises" }),
   );
@@ -272,7 +243,9 @@ it("actual app saves clock shifts, reloads partial drafts, and never rewrites a 
   );
   mounted.unmount();
   render(<App appRole="play" />);
-  fireEvent.click(await screen.findByRole("button", { name: /^Music Name the piece/ }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /^Music Name the piece/ }),
+  );
   fireEvent.click(
     await screen.findByRole("tab", { name: "Earlier exercises" }),
   );

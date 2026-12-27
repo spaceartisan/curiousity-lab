@@ -1,3 +1,4 @@
+import { activeSince, playTime } from "../activity/play-time";
 import {
   type CSSProperties,
   useEffect,
@@ -46,11 +47,11 @@ export function Cryptogram() {
   const [note, setNote] = useState("");
   const [showAuthor, setShowAuthor] = useState(false);
   const record = useRecord();
-  const usage = useRef({ id: "", start: Date.now(), reveals: 0, filed: false });
+  const usage = useRef({ id: "", start: playTime(), reveals: 0, filed: false });
   if (usage.current.id !== quote.id)
     usage.current = {
       id: quote.id,
-      start: Date.now(),
+      start: playTime(),
       reveals: 0,
       filed: saved.solved.includes(quote.id),
     };
@@ -77,7 +78,7 @@ export function Cryptogram() {
         item: quote.id,
         title: `${quote.author}: “${quote.text.slice(0, 60)}${quote.text.length > 60 ? "…" : ""}”`,
         outcome: "solved",
-        seconds: (Date.now() - usage.current.start) / 1000,
+        seconds: activeSince(usage.current.start),
         detail: {
           theme: quote.theme,
           revealed: usage.current.reveals,

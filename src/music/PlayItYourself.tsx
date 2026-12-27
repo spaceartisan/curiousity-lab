@@ -1,8 +1,9 @@
+import { activeSince, playTime } from "../activity/play-time";
 import { useMemo, useRef, useState } from "react";
 import { strike, unlockPiano } from "../games/piano";
 import { Keyboard } from "./Keyboard";
 import { Score } from "./Score";
-import { useRecord, since } from "../activity/recorder";
+import { useRecord } from "../activity/recorder";
 import { melodyOf, noteName, notesOf, type Excerpt } from "./repertoire";
 import type { usePlayer } from "./usePlayer";
 
@@ -31,7 +32,7 @@ export function PlayItYourself({
   const [pressed, setPressed] = useState<{ midi: number; right: boolean }>();
   const flash = useRef(0);
   const record = useRecord();
-  const started = useRef(0);
+  const started = useRef<number | null>(null);
   const misses = useRef(0);
   const done = index >= melody.length;
   const target = done ? undefined : melody[index];
@@ -68,7 +69,7 @@ export function PlayItYourself({
     clearTimeout(flash.current);
     flash.current = window.setTimeout(() => setPressed(undefined), 350);
     if (index === 0 && right) {
-      started.current = Date.now();
+      started.current = playTime();
       misses.current = 0;
     }
     if (!right && target) misses.current++;
@@ -79,7 +80,7 @@ export function PlayItYourself({
         item: piece.id,
         title: `${piece.title} — ${piece.composer}`,
         outcome: "solved",
-        seconds: since(started.current || Date.now()),
+        seconds: activeSince(started.current ?? playTime()),
         detail: {
           notes: melody.length,
           wrongNotes: misses.current,

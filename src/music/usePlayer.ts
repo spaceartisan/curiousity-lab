@@ -1,3 +1,4 @@
+import { notePlay } from "../activity/play-time";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   loadPiano,
@@ -63,6 +64,8 @@ export function usePlayer(volume: number, sound: boolean) {
       };
       frame.current = requestAnimationFrame(tick);
       await performance.done;
+      // Listening counts as playing, though nothing was touched.
+      if (current.current === performance) notePlay();
       if (current.current === performance) {
         current.current = null;
         cancelAnimationFrame(frame.current);

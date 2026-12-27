@@ -1,10 +1,12 @@
-# Backup and recovery · v0.5.0
+# Backup and recovery
 
 ## What works now
 
 In each app's Settings, choosing a JSON backup opens a review of local progress, creations and recorded activities. Nothing changes until **Restore this backup** is pressed. Before replacement, the app must successfully save a recovery copy of the current local state. A failure to save that copy blocks replacement. The three newest pre-restore copies can be reviewed and restored to undo a replacement. They persist across reloads and remain separated by app role.
 
-Schema-v1 JSON backups retain their existing format. Sharing choices, account grants and prepared records are not exported or imported. Imported or restored activity never enters automatic sharing preparation; it requires individual historical selection. Clearing activity history also removes history from recovery copies. Removing all local data removes that app's recovery copies. A downloaded file remains yours to delete separately.
+Since v0.36.0 a Play backup also has a `rooms` section: saved places in the newer puzzles, the music room and the laboratory bench, and their activity records with a note of which are already shared. Everything else keeps the schema-v1 format, so earlier backups still restore (leaving the newer rooms as they are). The family connection and the sharing choice are not exported or imported.
+
+If sharing is on, restored activity the family does not yet have is shared like any other. Clearing activity history also removes history from recovery copies. Removing all local data clears every room and that app's recovery copies. A downloaded file remains yours to delete separately.
 
 These are device-local undo copies, not independent backups. They cannot survive a lost device or cleared browser storage. Download JSON to a separate location if you want a portable copy.
 
@@ -62,6 +64,4 @@ Automatic weekly **real** backups are not enabled. Connecting them still require
 4. Activate and verify the implemented weekly private-release workflow, twelve weekly plus twelve monthly retention, deletion inventory, timestamp/hash audit and daily failure/staleness checks. Verify owner failure notifications after eight days.
 5. A tested consistency policy and account-recovery procedure, including re-pairing a lost anonymous parent identity.
 
-Private activity uploads remain disabled until a verified recent independent archive exists and a controlled real-data recovery has succeeded. Local recovery and synthetic drills are progress toward that gate, not a claim that the gate is complete.
-
-The automatic workflow and owner-only connection procedure are now prepared in [BACKUP_SETUP.md](BACKUP_SETUP.md). `BACKUP_ENABLED` is opt-in; no destination, secret, Google identity, real key or production archive was configured or created by this implementation pass.
+Activity sharing went live before this gate was met, so shared activity has no independent copy yet. Local recovery and synthetic drills are progress toward the gate, not a claim that it is complete.

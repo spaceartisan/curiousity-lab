@@ -1699,18 +1699,6 @@ summary {
   border-radius: 1rem;
   margin-bottom: 1.5rem;
 }
-.sharing-preparation .check-label {
-  margin: 1rem 0;
-  align-items: flex-start;
-}
-.history-selection {
-  max-height: 20rem;
-  overflow-y: auto;
-  margin: 1rem 0;
-}
-.sharing-preparation details {
-  margin: 1.5rem 0;
-}
 
 .restore-preview {
   padding: 1rem;

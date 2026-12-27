@@ -45,6 +45,3 @@ export function ActivityRecorder({
 }
 
 export const useRecord = () => useContext(RecorderContext);
-
-/** Seconds since a start time, for records. */
-export const since = (start: number) => (Date.now() - start) / 1000;

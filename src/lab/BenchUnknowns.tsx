@@ -1,3 +1,4 @@
+import { activeSince, playTime } from "../activity/play-time";
 import { useMemo, useState } from "react";
 import manifest from "../../public/media/lab/manifest.json";
 import {
@@ -10,7 +11,7 @@ import {
   type TestId,
 } from "./bench-cases";
 import type { LabProgress } from "./lab-progress";
-import { useRecord, since } from "../activity/recorder";
+import { useRecord } from "../activity/recorder";
 
 const credits = new Map(
   (
@@ -166,7 +167,7 @@ function Workup({
       : { caseId: c.id, seen: [], ordered: [] };
   const [answer, setAnswer] = useState("");
   const record = useRecord();
-  const [opened] = useState(() => Date.now());
+  const [opened] = useState(playTime);
   const [comment, setComment] = useState("");
   const [signed, setSigned] = useState<null | {
     answer: string;
@@ -195,7 +196,7 @@ function Workup({
       item: c.id,
       title: `${c.title} (${c.from})`,
       outcome: correct ? "correct" : "incorrect",
-      seconds: since(opened),
+      seconds: activeSince(opened),
       detail: {
         organism: c.answer,
         called: answer,

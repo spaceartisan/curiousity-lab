@@ -2,6 +2,8 @@
 
 Your parents have no steps here. The workflow is implemented but **off** until this one-time setup is completed. The connected GitHub tools cannot create a private repository, enter Actions secrets or configure Google IAM, so those account-owner operations remain yours. Never paste a private key or token into chat.
 
+**Current state:** no cloud backup has ever been made. Every scheduled run has been skipped because `BACKUP_ENABLED` is not set, and GitHub has since switched the schedule off for inactivity (it does this on public repositories after 60 days without activity). After finishing the steps below, open Actions → **Private weekly database backup** → **Enable workflow**, and look there again after any quiet spell. Until then, the only copies of shared activity are Firestore itself and the CSV or JSON downloaded from Insights → Raw records.
+
 ## 1. Prepare a private destination
 
 Create `spaceartisan/curiosity-lab-backups` as a **private** repository with an initial README. Leave release immutability off so expired snapshots can be removed. Do not use the public app repository. The job checks privacy and refuses the source repository before uploading.
@@ -33,12 +35,12 @@ References: [Google federation setup](https://docs.cloud.google.com/iam/docs/wor
 | `BACKUP_CONSISTENCY_APPROVED` | `two-pass-reviewed`, only after the review below |
 | `BACKUP_ENABLED`              | `true`, only when these steps are complete       |
 
-Before approval, confirm the current source is a low-write pairing pilot, arrange a window with no pairing/revocation writes for the first export, and verify two matching inventories include all expected collections. This policy is **not a transactional snapshot**. Before enabling activity uploads, a stronger tested watermark/write-free policy must be implemented. Review the full [recovery runbook](BACKUP_RECOVERY.md), including Auth/IAM recovery and anonymous-device re-pairing.
+Before approval, arrange a quiet window for the first export (no pairing, and Play closed or not sharing), and verify two matching inventories include all expected collections. This policy is **not a transactional snapshot**. Activity sharing is live, so an export that overlaps an upload is aborted and must be run again. Review the full [recovery runbook](BACKUP_RECOVERY.md), including Auth/IAM recovery and anonymous-device re-pairing.
 
 ## 5. Verify once, then let the schedule run
 
 In Actions, open **Private weekly database backup** → Run workflow → choose **export**. A successful run records a manifest hash, ciphertext hash, byte count and timestamp in the private release audit. It writes no plaintext document file and publishes no backup artifact in public CI. Upload verification checks the GitHub-reported attachment digest; this is not an offline decryption or recovery test.
 
-Download that private encrypted attachment on the trusted recovery computer and perform the isolated emulator recovery in the runbook. Compare it against known real-source collections and grants. Do not send its decrypted contents into chat. Record the result in a private owner record. Activity uploads remain disabled until real recovery and the other launch gates are complete.
+Download that private encrypted attachment on the trusted recovery computer and perform the isolated emulator recovery in the runbook. Compare it against known real-source collections and grants. Do not send its decrypted contents into chat. Record the result in a private owner record.
 
 Once enabled, the job exports Sundays at **09:17 UTC** and checks freshness daily at **10:47 UTC**. Missing archives, malformed audits, future timestamps or age over eight days fail the freshness job. Enable your GitHub Actions failed-workflow notifications and verify a deliberate test failure reaches you; no separate email or text service is configured. GitHub schedules may be delayed or disabled by platform policy, so a check inside the same scheduler is not an independent outage monitor. Inspect failed drafts, retention failures, token expiry and quota failures. At the first activation there is no successful archive yet; a health check is expected to fail until the first verified upload.

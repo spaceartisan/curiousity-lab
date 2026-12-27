@@ -319,7 +319,8 @@ export interface Exposure {
 }
 
 /** Items she has met more than once, with each meeting in order. */
-export function repeats(records: ActivityRecord[]) {
+/** Items that came back since `from`, each with its whole history. */
+export function repeats(records: ActivityRecord[], from?: Date) {
   const groups = new Map<
     string,
     {
@@ -351,14 +352,22 @@ export function repeats(records: ActivityRecord[]) {
     groups.set(key, g);
   }
   return [...groups.values()]
-    .filter((g) => g.seen.length > 1)
+    .filter(
+      (g) =>
+        g.seen.length > 1 &&
+        (!from || new Date(g.seen[g.seen.length - 1].at) >= from),
+    )
     .sort((a, b) =>
       b.seen[b.seen.length - 1].at.localeCompare(a.seen[a.seen.length - 1].at),
     );
 }
 
 /** For yes/no tasks: how it went the first time versus when the item came back. */
-export function reExposure(records: ActivityRecord[]) {
+/**
+ * Give the whole history and the start of the range: a "first time" is the first
+ * ever, not the first shown, and only meetings since `from` are counted.
+ */
+export function reExposure(records: ActivityRecord[], from?: Date) {
   const rows = {
     first: { right: 0, n: 0 },
     sameDay: { right: 0, n: 0 },
@@ -381,9 +390,10 @@ export function reExposure(records: ActivityRecord[]) {
           : t - prev <= 7 * DAY
             ? rows.withinWeek
             : rows.later;
+    last.set(key, t);
+    if (from && t < from.getTime()) continue;
     bucket.n++;
     if (r.outcome === "correct") bucket.right++;
-    last.set(key, t);
   }
   return rows;
 }

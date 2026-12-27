@@ -1,3 +1,4 @@
+import { activeSince, playTime } from "../activity/play-time";
 import { useEffect, useRef, useState } from "react";
 import { useRecord } from "../activity/recorder";
 import { keep, remember, shuffledCopy } from "./util";
@@ -37,9 +38,9 @@ export function LetterHive({ hives }: { hives: Hive[] }) {
   const [message, setMessage] = useState("");
   const [reveal, setReveal] = useState(false);
   const record = useRecord();
-  const opened = useRef({ id: hive.id, at: Date.now() });
+  const opened = useRef({ id: hive.id, at: playTime() });
   if (opened.current.id !== hive.id)
-    opened.current = { id: hive.id, at: Date.now() };
+    opened.current = { id: hive.id, at: playTime() };
   // File progress when she leaves the hive too, not only via "Another hive".
   const latest = useRef<() => void>(() => {});
   // Survives remounts so the same words are never filed twice.
@@ -89,7 +90,7 @@ export function LetterHive({ hives }: { hives: Hive[] }) {
       item: hive.id,
       title: `Letter Hive · ${hive.center.toUpperCase()} with ${hive.letters.toUpperCase()}`,
       outcome: reveal ? "revealed" : "finished",
-      seconds: (Date.now() - opened.current.at) / 1000,
+      seconds: activeSince(opened.current.at),
       detail: {
         found: common.length,
         total: hive.answers.length,
@@ -190,7 +191,7 @@ export function LetterHive({ hives }: { hives: Hive[] }) {
                 item: hive.id,
                 title: `Letter Hive · ${hive.center.toUpperCase()} with ${hive.letters.toUpperCase()}`,
                 outcome: reveal ? "revealed" : "finished",
-                seconds: (Date.now() - opened.current.at) / 1000,
+                seconds: activeSince(opened.current.at),
                 detail: {
                   found: common.length,
                   total: hive.answers.length,

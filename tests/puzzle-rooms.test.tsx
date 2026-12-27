@@ -87,6 +87,29 @@ describe("Letter Hive", () => {
 });
 
 describe("Word ladders", () => {
+  it("says the true shortest length for every word the game accepts", () => {
+    for (const l of ladders) {
+      const words = new Set(dictionary[String(l.length)]);
+      let rung = new Set([l.from]);
+      const seen = new Set(rung);
+      let steps = 0;
+      while (!rung.has(l.to) && rung.size) {
+        steps++;
+        const next = new Set<string>();
+        for (const w of rung)
+          for (let i = 0; i < w.length; i++)
+            for (const c of "abcdefghijklmnopqrstuvwxyz") {
+              const step = w.slice(0, i) + c + w.slice(i + 1);
+              if (seen.has(step) || (!words.has(step) && step !== l.to))
+                continue;
+              seen.add(step);
+              next.add(step);
+            }
+        rung = next;
+      }
+      expect(steps, l.id).toBe(l.par);
+    }
+  });
   it("reference ladders change one letter per rung through real words", () => {
     for (const l of ladders) {
       const path = l.carroll ?? l.example!;

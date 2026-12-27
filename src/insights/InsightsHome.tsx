@@ -189,7 +189,7 @@ export function InsightsHome({ family }: { family: Data }) {
         Descriptive only. These show what happened when something came back, not
         a score, and they can’t tell remembering from recognizing or enjoying.
       </p>
-      <MemorySignals records={inRange} />
+      <MemorySignals records={records} from={weeks[0]} />
 
       <h2 className="insights-section">Notes and sending</h2>
       <div className="insights-grid">
@@ -198,7 +198,15 @@ export function InsightsHome({ family }: { family: Data }) {
       </div>
 
       <h2 className="insights-section">Raw records</h2>
-      <RawRecords records={records} fictional={family.data.fictional} />
+      <RawRecords
+        records={records}
+        fictional={family.data.fictional}
+        onDelete={
+          family.client && family.familyId && !family.data.fictional
+            ? (ids) => family.client!.deleteActivity(family.familyId!, ids)
+            : undefined
+        }
+      />
     </div>
   );
 }
@@ -251,10 +259,19 @@ function TrendCard({
   );
 }
 
-function MemorySignals({ records }: { records: ActivityRecord[] }) {
-  const exp = reExposure(records);
-  const reps = repeats(records).slice(0, 12);
-  const same = sameDay(records).slice(0, 8);
+function MemorySignals({
+  records,
+  from,
+}: {
+  records: ActivityRecord[];
+  from: Date;
+}) {
+  const exp = reExposure(records, from);
+  const reps = repeats(records, from).slice(0, 12);
+  const same = sameDay(records.filter((r) => new Date(r.at) >= from)).slice(
+    0,
+    8,
+  );
   const row = (label: string, b: { right: number; n: number }) => (
     <tr>
       <th scope="row">{label}</th>
@@ -347,7 +364,7 @@ function MemorySignals({ records }: { records: ActivityRecord[] }) {
             </table>
           </div>
         ) : (
-          <p className="muted">Nothing has come round twice yet.</p>
+          <p className="muted">Nothing has come round again in this range.</p>
         )}
       </section>
     </div>
@@ -366,10 +383,35 @@ function download(name: string, type: string, text: string) {
 function RawRecords({
   records,
   fictional,
+  onDelete,
 }: {
   records: ActivityRecord[];
   fictional: boolean;
+  onDelete?: (ids: string[]) => Promise<void>;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  async function remove(targets: ActivityRecord[], what: string) {
+    if (
+      !onDelete ||
+      !window.confirm(
+        `Delete ${what} from the family’s shared records? This can’t be undone. Play keeps its own copy.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await onDelete(targets.map((r) => r.id));
+      setMessage(`Deleted ${what}.`);
+    } catch {
+      setMessage(
+        "Nothing more was deleted. Check your connection and try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   const [area, setArea] = useState("all");
   const [shown, setShown] = useState(50);
   const list = [...records]
@@ -409,7 +451,24 @@ function RawRecords({
         >
           Download JSON
         </button>
+        {onDelete && list.length > 0 && (
+          <button
+            disabled={busy}
+            onClick={() =>
+              void remove(
+                list,
+                `${area === "all" ? "all" : `all ${area}`} ${list.length} ${list.length === 1 ? "record" : "records"}`,
+              )
+            }
+          >
+            Delete {area === "all" ? "all" : `all ${area}`} records
+          </button>
+        )}
       </div>
+      {message && <p role="status">{message}</p>}
+      {records.length >= 10_000 && (
+        <p className="muted">Showing the latest 10,000 shared records.</p>
+      )}
       <div className="table-wrap">
         <table>
           <thead>
@@ -420,6 +479,7 @@ function RawRecords({
               <th>Outcome</th>
               <th>Min</th>
               <th>Details</th>
+              {onDelete && <th>Remove</th>}
             </tr>
           </thead>
           <tbody>
@@ -442,6 +502,19 @@ function RawRecords({
                     .join(", ")}
                   <small> · v{r.app}</small>
                 </td>
+                {onDelete && (
+                  <td>
+                    <button
+                      disabled={busy}
+                      aria-label={`Delete ${r.title}, ${date(r.at)}`}
+                      onClick={() =>
+                        void remove([r], `“${r.title}” from ${date(r.at)}`)
+                      }
+                    >
+                      Delete
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
