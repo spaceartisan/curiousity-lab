@@ -45,8 +45,8 @@ export function usePlayer(volume: number, sound: boolean) {
       options: { rate?: number; notes?: ScheduledNote[]; key?: string } = {},
     ) => {
       stop();
+      if (!sound) setPianoVolume(volume);
       await unlockPiano();
-      if (!sound) return;
       const performance = perform(options.notes ?? notesOf(excerpt), {
         tempo: excerpt.tempo,
         rate: options.rate,
@@ -70,7 +70,7 @@ export function usePlayer(volume: number, sound: boolean) {
         setPlayingId(null);
       }
     },
-    [sound, stop],
+    [sound, stop, volume],
   );
 
   return { play, stop, beat, playingId, ready };

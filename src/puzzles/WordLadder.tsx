@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { keep, remember } from "./util";
 import { useRecord } from "../activity/recorder";
 
@@ -41,8 +41,11 @@ export function WordLadder({
   const done = last === ladder.to;
   const record = useRecord();
   const opened = useRef({ id: ladder.id, at: Date.now(), peeked: false });
-  if (opened.current.id !== ladder.id) opened.current = { id: ladder.id, at: Date.now(), peeked: false };
+  if (opened.current.id !== ladder.id)
+    opened.current = { id: ladder.id, at: Date.now(), peeked: false };
   const [entry, setEntry] = useState("");
+  /** The letter of the last word that is about to change. */
+  const [slot, setSlot] = useState(0);
   const [message, setMessage] = useState("");
   const [showAnswer, setShowAnswer] = useState(false);
 
@@ -53,9 +56,11 @@ export function WordLadder({
   function setPath(p: string[]) {
     persist({ ...saved, paths: { ...saved.paths, [ladder.id]: p } });
   }
-  function add() {
-    const w = entry.trim().toLowerCase();
-    setEntry("");
+  function change(letter: string) {
+    if (done || slot >= last.length) return;
+    climb(last.slice(0, slot) + letter.toLowerCase() + last.slice(slot + 1));
+  }
+  function climb(w: string) {
     if (w.length !== ladder.length)
       return setMessage(`Each rung has ${ladder.length} letters.`);
     if (!differsByOne(last, w))
@@ -73,21 +78,42 @@ export function WordLadder({
         title: ladder.title,
         outcome: "solved",
         seconds: (Date.now() - opened.current.at) / 1000,
-        detail: { steps: path.length, par: ladder.par, carroll: !!ladder.carroll, answerSeen: opened.current.peeked, letters: ladder.length },
+        detail: {
+          steps: path.length,
+          par: ladder.par,
+          carroll: !!ladder.carroll,
+          answerSeen: opened.current.peeked,
+          letters: ladder.length,
+        },
       });
   }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        done ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        (e.target instanceof HTMLElement &&
+          e.target.matches("input, select, [role=tab]"))
+      )
+        return;
+      if (/^[a-z]$/i.test(e.key)) change(e.key);
+      else if (e.key === "ArrowRight") setSlot((slot + 1) % last.length);
+      else if (e.key === "ArrowLeft")
+        setSlot((slot + last.length - 1) % last.length);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const reference = ladder.carroll ?? ladder.example ?? [];
   const steps = path.length - 1;
   return (
     <div className="ladder">
-      <p className="muted">
-        Climb from the first word to the last, changing one letter at a time.
-        Every rung must be a real word.
-        {ladder.carroll
-          ? " This is one of Lewis Carroll’s own puzzles; he called them Doublets (1879)."
-          : ""}
-      </p>
       <h3 className="ladder-title">{ladder.title}</h3>
       <ol className="ladder-rungs">
         {path.map((w, i) => (
@@ -95,52 +121,54 @@ export function WordLadder({
             key={i}
             className={i === 0 ? "start" : w === ladder.to ? "end" : ""}
           >
-            {w.toUpperCase()}
+            {i === path.length - 1 && !done ? (
+              <span
+                className="ladder-tiles"
+                role="group"
+                aria-label={`Change one letter of ${w.toUpperCase()}`}
+              >
+                {[...w].map((c, k) => (
+                  <button
+                    key={k}
+                    aria-pressed={slot === k}
+                    aria-label={`Letter ${k + 1}, ${c.toUpperCase()}`}
+                    onClick={() => setSlot(k)}
+                  >
+                    {c.toUpperCase()}
+                  </button>
+                ))}
+              </span>
+            ) : (
+              w.toUpperCase()
+            )}
           </li>
         ))}
-        {!done && (
-          <li className="ladder-entry">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                add();
-              }}
-            >
-              <input
-                value={entry}
-                onChange={(e) =>
-                  setEntry(
-                    e.target.value
-                      .replace(/[^a-zA-Z]/g, "")
-                      .slice(0, ladder.length),
-                  )
-                }
-                maxLength={ladder.length}
-                autoCapitalize="characters"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                aria-label="Next word"
-                placeholder={"?".repeat(ladder.length)}
-              />
-              <button
-                className="primary"
-                type="submit"
-                disabled={entry.length !== ladder.length}
-              >
-                Add
-              </button>
-            </form>
-          </li>
-        )}
         {!done && <li className="end ghost">{ladder.to.toUpperCase()}</li>}
       </ol>
-      <p className="piy-status" aria-live="polite">
-        {message ||
-          (done
-            ? `Done in ${steps} step${steps === 1 ? "" : "s"}${steps <= ladder.par ? " — as short as it can be." : `; it can be done in ${ladder.par}.`}`
-            : `${steps} step${steps === 1 ? "" : "s"} so far · shortest is ${ladder.par}`)}
-      </p>
+      {done ? (
+        <p className="piy-status" aria-live="polite">
+          {message ||
+            (done
+              ? `Done in ${steps} step${steps === 1 ? "" : "s"}${steps <= ladder.par ? " — as short as it can be." : `; it can be done in ${ladder.par}.`}`
+              : `${steps} step${steps === 1 ? "" : "s"} so far · shortest is ${ladder.par}`)}
+        </p>
+      ) : (
+        <div className="dock">
+          <p className="piy-status" aria-live="polite">
+            {message ||
+              (done
+                ? `Done in ${steps} step${steps === 1 ? "" : "s"}${steps <= ladder.par ? " — as short as it can be." : `; it can be done in ${ladder.par}.`}`
+                : `${steps} step${steps === 1 ? "" : "s"} so far · shortest is ${ladder.par}`)}
+          </p>
+          <div className="crypto-keys" role="group" aria-label="New letter">
+            {"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((l) => (
+              <button key={l} onClick={() => change(l)}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="actions">
         <button
           disabled={path.length < 2}
@@ -165,6 +193,7 @@ export function WordLadder({
           onClick={() => {
             setShowAnswer(false);
             setMessage("");
+            setSlot(0);
             persist({ ...saved, index: saved.index + 1 });
           }}
         >
@@ -176,6 +205,51 @@ export function WordLadder({
           {reference.map((w) => w.toUpperCase()).join(" → ")}
         </p>
       )}
+      {!done && (
+        <details className="ladder-entry">
+          <summary>Type the whole word instead</summary>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              climb(entry.trim().toLowerCase());
+              setEntry("");
+            }}
+          >
+            <input
+              value={entry}
+              onChange={(e) =>
+                setEntry(
+                  e.target.value
+                    .replace(/[^a-zA-Z]/g, "")
+                    .slice(0, ladder.length),
+                )
+              }
+              maxLength={ladder.length}
+              autoCapitalize="characters"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-label="Next word"
+              placeholder={"?".repeat(ladder.length)}
+            />
+            <button
+              className="primary"
+              type="submit"
+              disabled={entry.length !== ladder.length}
+            >
+              Add
+            </button>
+          </form>
+        </details>
+      )}
+      <p className="muted">
+        Climb from the first word to the last, changing one letter at a time.
+        Choose the letter to change, then its replacement. Every rung must be a
+        real word.
+        {ladder.carroll
+          ? " This is one of Lewis Carroll’s own puzzles; he called them Doublets (1879)."
+          : ""}
+      </p>
     </div>
   );
 }

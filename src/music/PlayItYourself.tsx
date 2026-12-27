@@ -80,7 +80,12 @@ export function PlayItYourself({
         title: `${piece.title} — ${piece.composer}`,
         outcome: "solved",
         seconds: since(started.current || Date.now()),
-        detail: { notes: melody.length, wrongNotes: misses.current, showKey, accompany },
+        detail: {
+          notes: melody.length,
+          wrongNotes: misses.current,
+          showKey,
+          accompany,
+        },
       });
   }
 
@@ -121,19 +126,22 @@ export function PlayItYourself({
         tempo={piece.tempo}
         beat={player.playingId ? player.beat : target ? target.at + 0.01 : -1}
         label={`Score of ${piece.title}`}
+        follow={index > 0 || !!player.playingId}
       />
-      <p className="piy-status" aria-live="polite">
-        {done
-          ? "You played the whole excerpt."
-          : `Note ${index + 1} of ${melody.length}${showKey ? ` · ${noteName(target!.midi)}` : ""}`}
-      </p>
-      <Keyboard
-        low={Math.max(21, from)}
-        high={Math.min(108, to)}
-        onPress={(m) => void press(m)}
-        target={showKey ? target?.midi : undefined}
-        pressed={pressed}
-      />
+      <div className="dock">
+        <p className="piy-status" aria-live="polite">
+          {done
+            ? "You played the whole excerpt."
+            : `Note ${index + 1} of ${melody.length}${showKey ? ` · ${noteName(target!.midi)}` : ""}`}
+        </p>
+        <Keyboard
+          low={Math.max(21, from)}
+          high={Math.min(108, to)}
+          onPress={(m) => void press(m)}
+          target={showKey ? target?.midi : undefined}
+          pressed={pressed}
+        />
+      </div>
       <div className="actions">
         <button
           onClick={() =>

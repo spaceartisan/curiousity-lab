@@ -190,7 +190,7 @@ it("the real pause and finish controls preserve exact fractions and finalized re
   time(123.5);
   fireEvent.click(screen.getByRole("button", { name: "Pause" }));
   time(400.5);
-  fireEvent.click(screen.getAllByRole("button", { name: "Resume" })[1]);
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
   time(555.5);
   fireEvent.click(screen.getByRole("button", { name: "Finish for now" }));
   await waitFor(async () =>

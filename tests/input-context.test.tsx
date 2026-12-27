@@ -167,10 +167,10 @@ it("actual game controls record keyboard without logging settings, pause control
     ).toEqual(["keyboard"]),
   );
   await user.click(screen.getByRole("button", { name: "Pause" }));
-  fireEvent.keyDown(screen.getAllByRole("button", { name: "Resume" })[1], {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Resume" }), {
     key: "Enter",
   });
-  await user.click(screen.getAllByRole("button", { name: "Resume" })[1]);
+  await user.click(screen.getByRole("button", { name: "Resume" }));
   await user.click(screen.getByRole("button", { name: "Finish for now" }));
   await waitFor(async () =>
     expect((await loadState("play")).sessions).toHaveLength(1),

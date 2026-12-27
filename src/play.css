@@ -1,0 +1,1094 @@
+/* Play only: made to be easy to see and use with glaucoma.
+   - Text is near-black or near-white, 7:1 or better; nothing is faded out.
+   - Backgrounds are matte and even: no blur, gradients or glow.
+   - Controls sit right beside what they change, not at the screen's edges.
+   - Selected things differ in fill, outline and weight, never colour alone.
+   Companion and Insights keep the look in styles.css. */
+html[data-app="play"] {
+  font-size: 20px;
+}
+html[data-app="play"][data-text="large"] {
+  font-size: 24px;
+}
+.play-app {
+  --bg: #ece6d9;
+  --sunk: #e0d8c7;
+  --paper: #f8f4ea;
+  --raised: #fbf8f0;
+  --ink: #0e1413;
+  --muted: #37403c;
+  --line: #a3967f;
+  --control-line: #4d463b;
+  --accent: #0f443d;
+  --accent-soft: #d3e4de;
+  --hover: #e6dfcf;
+  --focus: #a33c00;
+  --good: #0c4a22;
+  --bad: #8a1c0a;
+  --warn: #6a3c00;
+  --grid-line: #6f6757;
+  --grid-strong: #0e1413;
+  --cage: #213d7a;
+  --select: #ffcf4d;
+  --on-select: #0e1413;
+  --hex-center: #ffcf4d;
+  --music: #64204b;
+  --music-soft: #eedbe5;
+  --lab: #0b4a54;
+  --lab-soft: #d2e5e7;
+  --numbers: #213d7a;
+  --numbers-soft: #d5ddf0;
+  --words: #75300a;
+  --words-soft: #f1dccd;
+  --creations: #574200;
+  --creations-soft: #ece1c0;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-lg: none;
+  font-size: 1rem;
+}
+.play-app.theme-dark {
+  --bg: #0b0d0f;
+  --sunk: #1c2126;
+  --paper: #14181b;
+  --raised: #1a1f23;
+  --ink: #f6f1e6;
+  --muted: #d2d6d5;
+  --line: #59636c;
+  --control-line: #a3adb5;
+  --accent: #a5e3d6;
+  --accent-soft: #1d3a35;
+  --hover: #262d33;
+  --focus: #ffc27a;
+  --good: #aee8bd;
+  --bad: #ffb9ab;
+  --warn: #ffd596;
+  --grid-line: #7e8992;
+  --grid-strong: #f6f1e6;
+  --cage: #c3d0f8;
+  --select: #ffcf4d;
+  --music: #f4bfd9;
+  --music-soft: #41263a;
+  --lab: #a3e0e7;
+  --lab-soft: #1a3a40;
+  --numbers: #c3d0f8;
+  --numbers-soft: #28345a;
+  --words: #ffc59f;
+  --words-soft: #48301f;
+  --creations: #f2d98d;
+  --creations-soft: #3d351a;
+}
+
+/* ---------- Shared elements ---------- */
+.play-app button {
+  border-width: 2px;
+  min-height: 56px;
+  font-weight: 650;
+  transition: none;
+}
+.play-app button:active {
+  transform: none;
+}
+.play-app button:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: transparent;
+  border: 2px dashed var(--line);
+  box-shadow: none;
+}
+.play-app button.primary {
+  box-shadow: none;
+}
+.play-app :focus-visible {
+  outline-width: 4px;
+}
+.play-app small,
+.play-app .muted,
+.play-app .eyebrow {
+  font-size: 0.95rem;
+}
+.play-app .eyebrow {
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.play-app :is(h1, h2, h3, .bench-card strong) {
+  font-weight: 600;
+  letter-spacing: 0;
+  hyphens: manual;
+}
+.play-app a {
+  text-decoration-thickness: 2px;
+}
+.play-app .check-label {
+  min-height: 48px;
+}
+.play-app .check-label input {
+  width: 32px;
+  height: 32px;
+}
+.play-app
+  :is(.ntp-source, .bench-photo figcaption, footer, .diff-gallery figure) {
+  font-size: 0.85rem;
+}
+.play-app summary {
+  min-height: 48px;
+  align-content: center;
+}
+
+/* ---------- Header: scrolls away, so the puzzle has the screen ---------- */
+.play-app .topbar {
+  position: static;
+  background: var(--bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+  padding-block: 0.5rem;
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+.play-app .brand small {
+  display: none;
+}
+.play-app .topbar-actions button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: auto;
+  padding: 0 0.9rem;
+  border-radius: 14px;
+  font-size: 0.95rem;
+}
+.play-app main {
+  padding-top: 0.6rem;
+}
+.play-app .back-button {
+  margin: 0 0 0.6rem;
+  border: 2px solid var(--control-line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.4rem 1rem 0.4rem 0.6rem;
+}
+.play-app .game-heading {
+  margin-bottom: 0.7rem;
+}
+.play-app .game-heading .eyebrow,
+.play-app .room-title > .room-badge {
+  display: none;
+}
+.play-app .game-heading h1 {
+  font-size: 1.9rem;
+}
+.play-app .session-actions {
+  border-top: 2px solid var(--line);
+  padding-top: 1rem;
+  gap: 0.6rem;
+}
+.play-app .session-actions button {
+  font-size: 1rem;
+  min-height: 56px;
+  border-radius: 14px;
+  border-color: var(--control-line);
+  color: var(--ink);
+}
+
+/* ---------- Home: one column of large rows, all starting at the left ---------- */
+.play-app .play-welcome {
+  display: block;
+  padding: 0.6rem 0 1.2rem;
+}
+.play-app .play-welcome h1 {
+  font-size: clamp(1.8rem, 5vw, 2.5rem);
+  margin: 0;
+}
+.play-app .today {
+  margin-bottom: 0.4rem;
+}
+.play-app .library-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+}
+.play-app .library-card,
+.play-app .library-card.card-3,
+.play-app .library-card.card-4,
+.play-app .word-choice {
+  grid-column: auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1.2rem;
+  align-items: center;
+  padding: 1.1rem 1.2rem;
+  border: 2px solid var(--control-line);
+  border-left: 12px solid var(--room);
+  border-radius: 18px;
+  background: var(--paper);
+}
+.play-app .library-card:hover,
+.play-app .word-choice:hover {
+  background: var(--room-soft);
+  border-color: var(--room);
+  transform: none;
+}
+.play-app .library-card .card-top {
+  grid-row: 1 / span 3;
+  margin: 0;
+}
+.play-app .card-go,
+.play-app .word-choice > .icon {
+  display: none;
+}
+.play-app .library-card h2,
+.play-app .word-choice strong {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 600;
+  margin: 0;
+}
+.play-app .library-card p,
+.play-app .word-choice small {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+.play-app .card-history {
+  grid-column: 2;
+  border: 0;
+  padding: 0.2rem 0 0;
+  margin: 0;
+  font-size: 0.95rem;
+}
+.play-app .card-history::before {
+  content: none;
+}
+.play-app .room-badge,
+.play-app .word-choice .room-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  border: 0;
+  background: var(--room);
+  color: var(--paper);
+}
+.play-app .word-choice {
+  margin-top: 0.8rem;
+}
+.play-app .continue-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  margin-bottom: 1.2rem;
+  padding: 1.1rem 1.4rem;
+  text-align: left;
+  border-radius: 18px;
+  background: var(--room);
+  border-color: var(--room);
+  color: var(--paper);
+}
+.play-app .continue-card strong {
+  display: block;
+  font-size: 1.5rem;
+}
+
+/* ---------- Rooms ---------- */
+.play-app .game-surface {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+.play-app [role="tablist"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.4rem), 1fr));
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.play-app [role="tablist"] > button {
+  min-height: 56px;
+  padding: 0.3rem 0.5rem;
+  font-size: 1rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--control-line);
+}
+.play-app [role="tablist"] > button[aria-selected="true"],
+.play-app [role="tablist"] > button[aria-selected="true"]:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.play-app .segmented:not([role="tablist"]) > button {
+  min-height: 52px;
+  border-radius: 14px;
+}
+.play-app :is(.piy-status, [role="status"]) {
+  font-size: 1.15rem;
+  font-weight: 650;
+  margin: 0;
+}
+.play-app .actions {
+  margin: 0.6rem 0;
+}
+
+/* The dock: the controls being used, always next to the board. */
+.play-app .dock {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  background: var(--bg);
+}
+.play-app .dock .actions {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.play-app .dock .actions button {
+  padding-inline: 0.2rem;
+  font-size: 0.95rem;
+}
+@media (min-height: 600px) {
+  .play-app .dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    max-height: 58dvh;
+    overflow-y: auto;
+    padding: 0.5rem 0 max(0.5rem, env(safe-area-inset-bottom));
+    border-top: 3px solid var(--control-line);
+  }
+}
+.play-app .numberpad,
+.play-app .sudoku-workspace .numberpad {
+  grid-template-columns: repeat(auto-fit, minmax(max(48px, 9%), 1fr));
+  max-width: none;
+  gap: 0.35rem;
+}
+.play-app .numberpad button,
+.play-app .sudoku-workspace .numberpad button {
+  font-size: 1.7rem;
+  font-weight: 700;
+  min-height: 60px;
+  padding: 0;
+}
+
+/* Boards fill the width, but always leave room for the dock. */
+.play-app .sudoku-layout,
+.play-app .killer-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+}
+.play-app .sudoku-viewport:not(.large-cells),
+.play-app .killer-fit {
+  width: min(100%, max(20rem, 100dvh - 22rem));
+  max-width: 100%;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.play-app .sudoku {
+  max-width: none;
+  background: var(--raised);
+  border-width: 4px;
+}
+.play-app .sudoku .cell {
+  border-style: solid;
+  border-color: var(--grid-strong);
+  min-height: 0;
+  font-weight: 500;
+}
+.play-app .sudoku-viewport:not(.large-cells) .sudoku[data-size] .cell {
+  font-size: 6.4cqw;
+}
+.play-app .sudoku .cell.given {
+  background: var(--sunk);
+  font-weight: 800;
+}
+.play-app .sudoku .cell.peer {
+  background: var(--numbers-soft);
+}
+.play-app .sudoku .cell.match {
+  background: var(--numbers-soft);
+  box-shadow: inset 0 0 0 4px var(--numbers);
+}
+.play-app .sudoku .cell.selected {
+  background: var(--select);
+  color: var(--on-select);
+  box-shadow: inset 0 0 0 4px var(--on-select);
+}
+.play-app .sudoku-viewport:not(.large-cells) .cell .pencil {
+  font-size: max(11px, 2.7cqw);
+  font-weight: 650;
+}
+.play-app .selected-square,
+.play-app .cage-readout {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.play-app .sudoku-tools .actions button {
+  flex: none;
+}
+.play-app .killer-grid {
+  width: 100%;
+  border-width: 4px;
+  border-radius: 0;
+}
+.play-app .kcell {
+  min-height: 0;
+  min-width: 0;
+  border: 1px solid var(--grid-line);
+  font-size: 5.8cqw;
+}
+.play-app .kcell.box-r {
+  border-right: 4px solid var(--grid-strong);
+}
+.play-app .kcell.box-b {
+  border-bottom: 4px solid var(--grid-strong);
+}
+.play-app .kcell.peer {
+  background: var(--sunk);
+}
+.play-app .kcell.in-cage {
+  background: var(--numbers-soft);
+}
+.play-app .kcell.sel,
+.play-app .kcell.sel:hover {
+  background: var(--select);
+  color: var(--on-select);
+}
+.play-app .kcage {
+  inset: 0;
+  border: 2px solid var(--cage);
+}
+.play-app .ksum {
+  font-size: max(14px, 2.9cqw);
+  font-weight: 800;
+  color: var(--ink);
+  background: var(--raised);
+  top: 0;
+  left: 0;
+  padding: 1px 3px 2px 2px;
+}
+html[data-text="large"] .play-app .ksum {
+  font-size: max(16px, 3.3cqw);
+}
+.play-app .kval {
+  font-weight: 700;
+  transform: translateY(14%);
+}
+.play-app .knotes {
+  font-size: max(10px, 2.2cqw);
+  font-weight: 650;
+  color: inherit;
+  align-self: end;
+  line-height: 1;
+}
+.play-app .kcell.wrong {
+  box-shadow: inset 0 0 0 4px var(--bad);
+}
+.play-app .combos ul {
+  font-size: 1.15rem;
+  gap: 0.4rem 1.4rem;
+}
+.play-app .combos .ruled-out {
+  opacity: 1;
+  text-decoration-thickness: 2px;
+}
+
+/* Countdown */
+.play-app :is(.countdown, .hive, .ladder, .music-room, .ntp, .ntp-round) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.play-app .music-volume label {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.play-app .cd-target {
+  align-items: center;
+}
+.play-app .cd-target span {
+  color: var(--ink);
+  font-size: 1.2rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.play-app .cd-target strong {
+  font-size: min(4.2rem, 24vw);
+  line-height: 1;
+}
+.play-app .cd-clock {
+  font-size: 2rem;
+}
+.play-app .cd-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.play-app .cd-tile {
+  min-width: 0;
+  padding-inline: 0;
+  min-height: 88px;
+  font-size: min(2.2rem, 10vw);
+  box-shadow: none;
+}
+.play-app .cd-tile.selected {
+  color: var(--on-select);
+  border: 5px solid var(--ink);
+}
+.play-app .cd-ops {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.play-app .cd-ops button {
+  min-width: 0;
+  padding-inline: 0;
+  min-height: 72px;
+  font-size: min(2.2rem, 10vw);
+  line-height: 1;
+}
+.play-app .cd-steps {
+  font-size: 1.4rem;
+}
+
+/* Cryptogram: cells are as large as the longest word allows. */
+.play-app .crypto-text {
+  container-type: inline-size;
+  width: 100%;
+  padding: 0.8rem 0.6rem;
+  gap: 0.9rem 1.1rem;
+  border: 2px solid var(--line);
+}
+.play-app .crypto-word {
+  gap: 0;
+}
+.play-app .crypto-cell {
+  width: min(2.5rem, calc((100cqw - 1rem) / var(--longest)));
+  border-radius: 4px;
+  min-height: 0;
+  padding: 0.1rem 1px;
+}
+.play-app .crypto-guess {
+  height: 2rem;
+  line-height: 2rem;
+  font-size: min(1.7rem, calc(120cqw / var(--longest)));
+  border-bottom-width: 3px;
+  color: var(--ink);
+}
+.play-app .crypto-cipher {
+  font-family: var(--font-body);
+  font-size: min(1.2rem, calc(90cqw / var(--longest)));
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.play-app .crypto-cell.active,
+.play-app .crypto-cell.active:hover {
+  background: var(--select);
+}
+.play-app .crypto-cell.active > span {
+  color: var(--on-select);
+  border-color: var(--on-select);
+}
+.play-app .crypto-punct {
+  font-size: 1.5rem;
+  padding-bottom: 1.6rem;
+}
+.play-app .crypto-now {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  align-items: center;
+  text-align: center;
+}
+.play-app .crypto-now button {
+  font-size: 2rem;
+  line-height: 1;
+  padding: 0 0 0.2rem;
+}
+.play-app .crypto-now p {
+  margin: 0;
+  line-height: 1.2;
+}
+.play-app .crypto-now strong {
+  display: block;
+  font-size: 1.6rem;
+}
+.play-app .crypto-keys {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+.play-app .crypto-keys button {
+  font-size: 1.4rem;
+  font-weight: 700;
+  padding: 0;
+}
+.play-app .crypto-keys button.wide {
+  font-size: 0.95rem;
+}
+.play-app .crypto-keys .used {
+  opacity: 1;
+  background: var(--sunk);
+  color: var(--muted);
+  border-style: dashed;
+}
+
+/* Letter Hive */
+.play-app .hive-word {
+  font-size: 2.6rem;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.play-app .hive-word .center {
+  text-decoration: underline;
+  text-decoration-thickness: 5px;
+  text-underline-offset: 8px;
+}
+.play-app .hive-word .caret {
+  width: 4px;
+  height: 2.4rem;
+}
+.play-app .hive-cells {
+  /* The layout is 264 by 270; scale it to the space there is. */
+  zoom: 1.6;
+}
+.play-app .hex {
+  background: var(--room);
+  color: var(--paper);
+  font-size: 34px;
+}
+.play-app .hex:hover {
+  background: var(--room);
+}
+.play-app .hex.center,
+.play-app .hex.center:hover {
+  background: var(--hex-center);
+  color: #0e1413;
+}
+.play-app .hive-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+}
+.play-app :is(.hive-found ul, .hive-all) {
+  font-size: 1.25rem;
+  gap: 0.5rem 1.4rem;
+}
+
+/* Word Ladder */
+.play-app .ladder-rungs li {
+  font-family: var(--font-body);
+  font-size: 1.8rem;
+  letter-spacing: 0.2em;
+  border: 2px solid var(--line);
+}
+.play-app .ladder-rungs li:has(.ladder-tiles) {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.play-app .ladder-rungs li.ghost {
+  opacity: 1;
+  border-color: var(--control-line);
+}
+.play-app .ladder-tiles {
+  display: flex;
+  gap: 0.4rem;
+}
+.play-app .ladder-tiles button {
+  width: min(3.4rem, 13vw);
+  min-width: 0;
+  min-height: 3.8rem;
+  padding: 0;
+  font-size: min(2.2rem, 10vw);
+  font-weight: 700;
+}
+.play-app .ladder-tiles button[aria-pressed="true"] {
+  background: var(--select);
+  color: var(--on-select);
+  border: 4px solid var(--ink);
+}
+.play-app .ladder-entry input {
+  letter-spacing: 0.2em;
+  font-size: 1.6rem;
+}
+.play-app .ladder-answer {
+  font-family: var(--font-body);
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+
+/* Connections and Word Search */
+.play-app .word-grid button {
+  font-size: 1.15rem;
+  font-weight: 700;
+  min-height: 84px;
+  letter-spacing: 0;
+}
+.play-app .word-grid button[aria-pressed="true"],
+.play-app .letter-grid button.selected {
+  background: var(--select);
+  color: var(--on-select);
+  border: 5px solid var(--ink);
+}
+.play-app .solved {
+  background: var(--room-soft);
+  border: 2px solid var(--room);
+}
+.play-app .connections-selection {
+  padding: 0.4rem 0;
+  background: none;
+  font-weight: 650;
+}
+.play-app .search-board-scroll {
+  padding: 4px 0;
+}
+.play-app .letter-grid {
+  min-width: 0;
+  /* Whole board in view on a phone; cells still grow with the text size. */
+  grid-template-columns: repeat(8, minmax(2rem, 1fr));
+}
+.play-app .letter-grid button {
+  min-height: 0;
+  font-size: clamp(1.1rem, 4.6vw, 2rem);
+  font-weight: 700;
+}
+.play-app .letter-grid .found-letter {
+  background: var(--room-soft);
+  box-shadow: inset 0 0 0 3px var(--room);
+}
+.play-app .word-list {
+  font-size: 1.15rem;
+}
+
+/* Music */
+.play-app .ntp-round {
+  background: var(--paper);
+  border: 2px solid var(--line);
+}
+.play-app .ntp-choices button {
+  min-height: 84px;
+  font-size: 1.15rem;
+}
+.play-app .ntp-choices small {
+  color: inherit;
+}
+.play-app .score .score-playing,
+.play-app .score .score-playing path {
+  fill: #c02800;
+  color: #c02800;
+  stroke: #c02800;
+  stroke-width: 1.5px;
+}
+.play-app.theme-dark .score .score-playing,
+.play-app.theme-dark .score .score-playing path {
+  fill: var(--select);
+  color: var(--select);
+  stroke: var(--select);
+}
+.play-app .keyboard {
+  height: clamp(200px, 32vw, 280px);
+}
+.play-app .keyboard button {
+  min-height: 0;
+}
+.play-app .white-key {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0e1413;
+  border: 2px solid #3b423f;
+}
+.play-app .black-key {
+  background: #0e1413;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding-bottom: 0.4rem !important;
+  font-size: 0.85rem;
+}
+.play-app .keyboard .key-target,
+.play-app .keyboard .black-key.key-target {
+  background: #ffcf4d;
+  color: #0e1413;
+  border: 4px solid #0e1413;
+  box-shadow: none;
+}
+.play-app .keyboard .key-right,
+.play-app .keyboard .black-key.key-right {
+  background: #1b7a45;
+  color: #fff;
+}
+.play-app .pattern-note.playing-note {
+  border-width: 4px;
+}
+
+/* Laboratory */
+.play-app :is(.requisition, .bench-step) {
+  background: var(--paper);
+  border: 2px solid var(--line);
+}
+.play-app .bench-card {
+  border: 2px solid var(--control-line);
+  border-left: 10px solid var(--room);
+}
+.play-app .bench-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+.play-app .bench-card :is(span, small) {
+  color: var(--ink);
+}
+.play-app .bench-photo {
+  max-width: none;
+}
+.play-app .bench-test-group h4 {
+  font-size: 1.05rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.play-app .bench-tests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+}
+.play-app .diff-cell img {
+  width: min(84vw, 44dvh, 520px);
+  box-shadow: 0 0 0 4px var(--ink);
+}
+.play-app .diff-progress {
+  font-size: 1.2rem;
+  margin-top: 0.5rem;
+}
+.play-app .diff-keys {
+  width: 100%;
+}
+.play-app .diff-keys button {
+  min-height: 72px;
+  box-shadow: none;
+}
+.play-app .diff-keys strong {
+  font-size: 1.05rem;
+}
+.play-app .diff-keys small {
+  color: inherit;
+}
+
+/* One line: the way back, then where you are. */
+.play-app .game-heading .back-button {
+  margin: 0;
+}
+.play-app .game-heading {
+  justify-content: flex-start;
+}
+.play-app .game-heading {
+  min-height: 56px;
+}
+.play-app :is(.library-card p, .word-choice small, .continue-card small),
+.play-app .bench-card :is(span, small) {
+  font-weight: 500;
+}
+.play-app .numberpad button.erase {
+  font-size: 1rem;
+}
+.play-app .sudoku-tools .actions,
+.play-app .killer-side .actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.play-app .piy-head label {
+  margin: 0;
+}
+.play-app .piy > .dock .keyboard-scroll {
+  padding: 0;
+}
+.play-app .connections-workspace p {
+  margin-bottom: 0.5rem;
+}
+
+/* Marks a finger leaves behind should not look like a selection. */
+@media (hover: none) {
+  .play-app
+    :is(.crypto-keys, .numberpad, .actions, .cd-ops, .diff-keys)
+    button:not(.primary, [aria-pressed="true"], :disabled):hover {
+    background: var(--paper);
+    border-color: var(--control-line);
+  }
+}
+.play-app button:is(.primary, .selected, [aria-pressed="true"]):hover {
+  filter: none;
+}
+.play-app .sudoku .cell {
+  font-weight: 700;
+}
+.play-app .knotes {
+  font-size: max(11px, 2.7cqw);
+}
+.play-app :is(.bench, .diff) > .back-button {
+  justify-self: start;
+  margin: 0;
+}
+.play-app .diff > h2 {
+  margin: 0;
+}
+.play-app .diff-scope {
+  gap: 0.6rem;
+}
+.play-app .ladder > .dock {
+  position: static;
+}
+.play-app .game-heading {
+  align-items: center;
+}
+
+@media (max-width: 600px) {
+  .play-app .diff-keys button {
+    padding-inline: 0;
+  }
+  .play-app .diff-keys strong {
+    font-size: 0.9rem;
+  }
+  .play-app .game-heading h1 {
+    font-size: 1.5rem;
+  }
+  .play-app .game-heading {
+    gap: 0.4rem 0.7rem;
+  }
+  .play-app .game-heading .back-button {
+    padding-right: 0.7rem;
+  }
+  .play-app .brand {
+    font-size: 1.05rem;
+  }
+  .play-app .topbar-actions {
+    gap: 0.35rem;
+  }
+  .play-app .topbar-actions button {
+    padding: 0 0.6rem;
+    font-size: 0.9rem;
+  }
+  .play-app .topbar-actions .icon {
+    display: none;
+  }
+  .play-app [role="tablist"]:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  }
+  .play-app [role="tablist"] > button {
+    line-height: 1.1;
+    font-size: 0.95rem;
+  }
+  .play-app .keyboard {
+    height: 170px;
+  }
+  html[data-app="play"] {
+    font-size: 18px;
+  }
+  html[data-app="play"][data-text="large"] {
+    font-size: 21px;
+  }
+  .play-app .numberpad,
+  .play-app .sudoku-workspace .numberpad {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .play-app .numberpad button,
+  .play-app .sudoku-workspace .numberpad button {
+    min-height: 52px;
+  }
+  .play-app .dock .actions button {
+    font-size: 0.9rem;
+    min-height: 52px;
+  }
+  .play-app .crypto-keys {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .play-app .crypto-keys button {
+    min-height: 48px;
+  }
+  .play-app .hive-cells {
+    zoom: 1.2;
+  }
+  .play-app
+    :is(
+      .library-card,
+      .library-card.card-3,
+      .library-card.card-4,
+      .word-choice
+    ) {
+    column-gap: 0.9rem;
+    padding: 0.9rem;
+    border-left-width: 9px;
+  }
+  .play-app .room-badge,
+  .play-app .word-choice .room-badge {
+    width: 52px;
+    height: 52px;
+  }
+  .play-app .diff-cell img {
+    width: min(72vw, 32dvh);
+  }
+}
+@media (max-width: 370px) {
+  .play-app .hive-cells {
+    zoom: 1;
+  }
+}
+/* A wide, short screen (iPad on its side): controls beside the board. */
+@media (min-width: 960px) and (orientation: landscape) {
+  .play-app .sudoku-layout,
+  .play-app .killer-layout {
+    grid-template-columns: auto minmax(18rem, 1fr);
+    gap: 1.4rem;
+  }
+  .play-app .sudoku-viewport:not(.large-cells),
+  .play-app .killer-fit {
+    width: min(58vw, 100dvh - 12.5rem);
+    margin: 0;
+  }
+  .play-app .sudoku-viewport.large-cells {
+    width: 58vw;
+  }
+  .play-app :is(.sudoku-tools, .killer-side).dock {
+    position: sticky;
+    bottom: auto;
+    top: 0;
+    max-height: none;
+    border-top: 0;
+  }
+  .play-app :is(.sudoku-tools, .killer-side) .numberpad {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .play-app :is(.sudoku-tools, .killer-side) .numberpad button {
+    min-height: 76px;
+  }
+
+  /* The cryptogram reads on the left; its letters stay on the right. */
+  .play-app .crypto {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    align-items: start;
+  }
+  .play-app .crypto > :not(.crypto-text, .crypto-dock) {
+    grid-column: 1;
+  }
+  .play-app .crypto-dock {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    bottom: auto;
+    top: 0;
+    max-height: none;
+    border-top: 0;
+  }
+  .play-app .crypto-dock .crypto-keys {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .play-app :is(.sudoku-tools, .killer-side) .numberpad .erase {
+    grid-column: 1 / -1;
+    min-height: 56px;
+  }
+  .play-app .diff-cell img {
+    width: min(84vw, 31dvh);
+  }
+  .play-app .hive-cells {
+    zoom: 1.25;
+  }
+}

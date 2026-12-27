@@ -1,4 +1,10 @@
-import React, { useLayoutEffect, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   APP_VERSION,
   emptyState,
@@ -90,7 +96,10 @@ import { useEffectiveTheme } from "./ui/theme";
 import { clearRecords } from "./activity/store";
 import { CompanionHome } from "./companion/CompanionHome";
 import { InsightsHome } from "./insights/InsightsHome";
+import { keep, remember } from "./puzzles/util";
 import "./styles.css";
+import "./play.css";
+import type { RoomActivity } from "./puzzles/Rooms";
 const base = import.meta.env.BASE_URL;
 const titles: Record<GameKind, string> = {
   sudoku: "Numbers",
@@ -385,6 +394,9 @@ export function App({ appRole }: { appRole: Role }) {
     [demo, setDemo] = useState(false),
     [review, setReview] = useState<LocalState | null>(null),
     [updateReady, setUpdateReady] = useState<ServiceWorker | null>(null);
+  // Which activity inside the room is showing. Only some of them use the
+  // room's saved draft; the clock and session buttons belong to those alone.
+  const [activity, setActivity] = useState<RoomActivity | null>(null);
   const [creationFilter, setCreationFilter] = useState<CollectionFilter>("all");
   const [reviewRevision, setReviewRevision] = useState(0);
   const [restoreEpoch, setRestoreEpoch] = useState(0);
@@ -458,7 +470,14 @@ export function App({ appRole }: { appRole: Role }) {
         : clock.current.drain(performance.now()),
     );
   }
-  const clockGame = screen in titles ? (screen as GameKind) : null;
+  const showActivity = useCallback((next: RoomActivity) => {
+    setActivity(next);
+    keep("last-place", { game: screenRef.current, label: next.label });
+  }, []);
+  const draftShowing =
+    screen === "search" || (activity?.game === screen && activity.usesDraft);
+  const clockGame =
+    screen in titles && draftShowing ? (screen as GameKind) : null;
   const clockDraft = clockGame ? state?.drafts[clockGame] : undefined;
   useLayoutEffect(() => {
     const target =
@@ -532,8 +551,16 @@ export function App({ appRole }: { appRole: Role }) {
         ),
       );
   }, [appRole]);
+  // Play sets its own type size and contrast; the other apps are unaffected.
+  const textSize = state?.preferences.textSize ?? "normal";
+  useLayoutEffect(() => {
+    document.documentElement.dataset.app = appRole;
+    document.documentElement.dataset.text = textSize;
+  }, [appRole, textSize]);
   function open(game: GameKind) {
     flushClock();
+    if (game === "search")
+      keep("last-place", { game: "search", label: "Word Search" });
     setState((s) =>
       s
         ? {
@@ -733,6 +760,7 @@ export function App({ appRole }: { appRole: Role }) {
         },
       };
     });
+    keep("lab-room-tab", { tab: "microscope" });
     setScreen("lab");
   }
   async function importFile(file: File, inspect = false) {
@@ -812,10 +840,16 @@ export function App({ appRole }: { appRole: Role }) {
       return { ...s, drafts: nextDrafts, preferences };
     });
   };
+  const lastPlace = remember("last-place", {
+    game: "" as GameKind,
+    label: "",
+  });
   const game = screen in titles ? (screen as GameKind) : null;
   const draft = game ? state.drafts[game] : null;
-  const recordInput = (method: string) => {
+  const recordInput = (method: string, target: EventTarget) => {
     if (
+      // Pause, Finish and New are about the session, not the game.
+      (target instanceof Element && target.closest(".session-actions")) ||
       !game ||
       !draft ||
       paused ||
@@ -844,10 +878,54 @@ export function App({ appRole }: { appRole: Role }) {
         repeat: () => replay(true),
       }
     : null;
+  const backButton = (
+    <button
+      className="back-button"
+      disabled={restoreBusy}
+      onClick={() => setScreen("home")}
+    >
+      <Icon name="back" small />
+      {appRole === "play" ? "Back to games" : "Back to overview"}
+    </button>
+  );
+  const sessionBar = game && (
+    <div className="actions session-actions">
+      <button
+        onClick={() => {
+          stopAudio();
+          setPaused(true);
+        }}
+      >
+        Pause
+      </button>
+      <button
+        onClick={() => {
+          finish(
+            game === "lab" || game === "music" ? "explored" : "unfinished",
+          );
+          setScreen("home");
+        }}
+      >
+        Finish for now
+      </button>
+      <button
+        onClick={() => {
+          if (
+            window.confirm(
+              "Start a new activity? Your current attempt will finish.",
+            )
+          )
+            replay();
+        }}
+      >
+        New activity
+      </button>
+    </div>
+  );
   return (
     <ActivityRecorder enabled={appRole === "play" && prefs.history}>
       <div
-        className={`app theme-${theme} text-${prefs.textSize}`}
+        className={`app theme-${theme} text-${prefs.textSize}${appRole === "play" ? " play-app" : ""}`}
         data-room={ROOM_OF[screen] ?? (screen === "home" ? "home" : undefined)}
       >
         <a className="skip-link" href="#content">
@@ -886,6 +964,9 @@ export function App({ appRole }: { appRole: Role }) {
               title={theme === "dark" ? "Light theme" : "Dark theme"}
             >
               <Icon name={theme === "dark" ? "sun" : "moon"} small />
+              {appRole === "play" && (
+                <span>{theme === "dark" ? "Light" : "Dark"}</span>
+              )}
             </button>
             <button
               className="settings-button"
@@ -927,16 +1008,7 @@ export function App({ appRole }: { appRole: Role }) {
               </button>
             </div>
           )}
-          {screen !== "home" && (
-            <button
-              className="back-button"
-              disabled={restoreBusy}
-              onClick={() => setScreen("home")}
-            >
-              <Icon name="back" small />
-              {appRole === "play" ? "Back to games" : "Back to overview"}
-            </button>
-          )}
+          {screen !== "home" && !game && backButton}
           {screen === "home" && appRole === "play" ? (
             <>
               <section className="welcome play-welcome">
@@ -950,22 +1022,8 @@ export function App({ appRole }: { appRole: Role }) {
                     })}
                   </p>
                   <h1 ref={heading} tabIndex={-1}>
-                    What would you like
-                    <br />
-                    to explore?
+                    What would you like to explore?
                   </h1>
-                  <p>
-                    A puzzle, a melody, a closer look.
-                    <br />
-                    There is always time to come back.
-                  </p>
-                </div>
-                <div className="hero-art" aria-hidden="true">
-                  {["music", "lab", "numbers", "words"].map((r) => (
-                    <span key={r} data-room={r}>
-                      <Icon name={r} />
-                    </span>
-                  ))}
                 </div>
               </section>
               {preparationError && <p role="alert">{preparationError}</p>}
@@ -1016,6 +1074,19 @@ export function App({ appRole }: { appRole: Role }) {
                     </button>
                   </div>
                 </div>
+              )}
+              {lastPlace.game in titles && state.drafts[lastPlace.game] && (
+                <button
+                  className="continue-card"
+                  data-room={ROOM_OF[lastPlace.game]}
+                  onClick={() => open(lastPlace.game as GameKind)}
+                >
+                  <span>
+                    <strong>Continue {lastPlace.label}</strong>
+                    <small>Pick up where you left off</small>
+                  </span>
+                  <Icon name="arrow" />
+                </button>
               )}
               <div className="library-grid">
                 {[
@@ -1079,16 +1150,13 @@ export function App({ appRole }: { appRole: Role }) {
                       </span>
                       <h2>{card.title}</h2>
                       <p>{card.text}</p>
-                      <span className="card-history">
-                        {state.drafts[card.game as GameKind] &&
-                        !state.drafts[card.game as GameKind]?.finalized
-                          ? "A saved activity to continue"
-                          : previous
-                            ? `Last played: ${relativeTime(previous.endedAt)}`
-                            : card.game === "creations"
-                              ? `${state.creations.length} saved creations`
-                              : "Explore whenever you like"}
-                      </span>
+                      {(card.game === "creations" || previous) && (
+                        <span className="card-history">
+                          {card.game === "creations"
+                            ? `${state.creations.length} saved creations`
+                            : `Last played: ${relativeTime(previous!.endedAt)}`}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -1431,6 +1499,7 @@ export function App({ appRole }: { appRole: Role }) {
                           }
                           await clearRecovery(appRole);
                           await clearState(appRole);
+                          keep("last-place", {});
                           setState(emptyState(appRole));
                           setScreen("home");
                         } catch {
@@ -1510,6 +1579,7 @@ export function App({ appRole }: { appRole: Role }) {
           {game && props && (
             <>
               <div className="game-heading">
+                {backButton}
                 <div className="room-title">
                   <span className="room-badge large">
                     <Icon name={ROOM_ICON[game] ?? "lab"} />
@@ -1521,37 +1591,8 @@ export function App({ appRole }: { appRole: Role }) {
                     </h1>
                   </div>
                 </div>
-                <div className="actions session-actions">
-                  <button onClick={() => setPaused(!paused)}>
-                    {paused ? "Resume" : "Pause"}
-                  </button>
-                  <button
-                    onClick={() => {
-                      finish(
-                        game === "lab" || game === "music"
-                          ? "explored"
-                          : "unfinished",
-                      );
-                      setScreen("home");
-                    }}
-                  >
-                    Finish for now
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          "Start a new activity? Your current attempt will finish.",
-                        )
-                      )
-                        replay();
-                    }}
-                  >
-                    New activity
-                  </button>
-                </div>
               </div>
-              {paused ? (
+              {paused && (
                 <section className="pause-panel">
                   <h2>Your place is kept.</h2>
                   <p>Come back whenever you like.</p>
@@ -1559,76 +1600,90 @@ export function App({ appRole }: { appRole: Role }) {
                     Resume
                   </button>
                 </section>
-              ) : (
-                <section
-                  className="game-surface"
-                  onPointerDownCapture={(e) => recordInput(e.pointerType)}
-                  onKeyDownCapture={(e) => {
-                    if (
-                      !e.altKey &&
-                      !e.metaKey &&
-                      !e.ctrlKey &&
-                      !["Shift", "Control", "Alt", "Meta", "Escape"].includes(
-                        e.key,
-                      )
-                    )
-                      recordInput("keyboard");
-                  }}
-                >
-                  {game === "sudoku" ? (
-                    <NumbersRoom
-                      sudoku={<Sudoku key={props.draft.id} {...props} />}
-                    />
-                  ) : game === "connections" ? (
-                    <WordsRoom
-                      connections={
-                        <Connections key={props.draft.id} {...props} />
-                      }
-                    />
-                  ) : game === "search" ? (
-                    <WordSearch key={props.draft.id} {...props} />
-                  ) : game === "music" ? (
-                    <MusicRoom
-                      sound={prefs.sound}
-                      volume={prefs.volume}
-                      onSoundChange={(sound) => changePrefs({ sound })}
-                      onVolumeChange={(volume) => changePrefs({ volume })}
-                      exercises={
-                        <Music
-                          key={props.draft.id}
-                          {...props}
-                          sound={prefs.sound}
-                          volume={prefs.volume}
-                          onSoundChange={(sound) => changePrefs({ sound })}
-                          onVolumeChange={(volume) => changePrefs({ volume })}
-                        />
-                      }
-                    />
-                  ) : (
-                    <LabRoom
-                      sound={prefs.sound}
-                      atMicroscope={
-                        (props.draft.data as LabData).stage !== "desk"
-                      }
-                      microscope={
-                        <Laboratory
-                          key={props.draft.id}
-                          {...props}
-                          onNotebook={() => openCreations("notebook")}
-                          lastNotebookVisit={(() => {
-                            const value = latestNotebookVisit(
-                              state.creations,
-                              specimens[(props.draft.data as LabData).specimen]
-                                .id,
-                            );
-                            return value ? relativeTime(value) : undefined;
-                          })()}
-                        />
-                      }
-                    />
-                  )}
-                </section>
               )}
+              {/* Stays mounted while paused, so nothing on the board is lost. */}
+              <section
+                className="game-surface"
+                hidden={paused}
+                onPointerDownCapture={(e) =>
+                  recordInput(e.pointerType, e.target)
+                }
+                onKeyDownCapture={(e) => {
+                  if (
+                    !e.altKey &&
+                    !e.metaKey &&
+                    !e.ctrlKey &&
+                    !["Shift", "Control", "Alt", "Meta", "Escape"].includes(
+                      e.key,
+                    )
+                  )
+                    recordInput("keyboard", e.target);
+                }}
+              >
+                {game === "sudoku" ? (
+                  <NumbersRoom
+                    sessionBar={sessionBar}
+                    onActivity={showActivity}
+                    sudoku={<Sudoku key={props.draft.id} {...props} />}
+                  />
+                ) : game === "connections" ? (
+                  <WordsRoom
+                    sessionBar={sessionBar}
+                    onActivity={showActivity}
+                    connections={
+                      <Connections key={props.draft.id} {...props} />
+                    }
+                  />
+                ) : game === "search" ? (
+                  <>
+                    <WordSearch key={props.draft.id} {...props} />
+                    {sessionBar}
+                  </>
+                ) : game === "music" ? (
+                  <MusicRoom
+                    sessionBar={sessionBar}
+                    onActivity={showActivity}
+                    sound={prefs.sound}
+                    volume={prefs.volume}
+                    onSoundChange={(sound) => changePrefs({ sound })}
+                    onVolumeChange={(volume) => changePrefs({ volume })}
+                    exercises={
+                      <Music
+                        key={props.draft.id}
+                        {...props}
+                        sound={prefs.sound}
+                        volume={prefs.volume}
+                        onSoundChange={(sound) => changePrefs({ sound })}
+                        onVolumeChange={(volume) => changePrefs({ volume })}
+                      />
+                    }
+                  />
+                ) : (
+                  <LabRoom
+                    sessionBar={sessionBar}
+                    onActivity={showActivity}
+                    sound={prefs.sound}
+                    atMicroscope={
+                      (props.draft.data as LabData).stage !== "desk"
+                    }
+                    microscope={
+                      <Laboratory
+                        key={props.draft.id}
+                        {...props}
+                        onNotebook={() => openCreations("notebook")}
+                        lastNotebookVisit={(() => {
+                          const value = latestNotebookVisit(
+                            state.creations,
+                            specimens[(props.draft.data as LabData).specimen]
+                              .id,
+                          );
+                          return value ? relativeTime(value) : undefined;
+                        })()}
+                      />
+                    }
+                  />
+                )}
+              </section>
             </>
           )}
         </main>

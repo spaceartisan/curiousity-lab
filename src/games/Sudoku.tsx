@@ -13,11 +13,15 @@ import {
   type SudokuData,
 } from "./sudoku-engine";
 import type { GameProps } from "./types";
+import { keep, remember } from "../puzzles/util";
 export function Sudoku({ draft, update, finish, replay, repeat }: GameProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0),
     [noteMode, setNoteMode] = useState(false),
-    [message, setMessage] = useState("");
+    [message, setMessage] = useState(""),
+    [guides, setGuides] = useState(
+      () => remember("sudoku-guides", { on: true }).on,
+    );
   const largeCells = (draft.data as SudokuData)?.largeCells === true;
   useLayoutEffect(() => {
     if (!largeCells) return;
@@ -56,6 +60,15 @@ export function Sudoku({ draft, update, finish, replay, repeat }: GameProps) {
   const d = draft.data;
   const complete = isComplete(d);
   const { rows, cols } = dimensions(d.size);
+  /** A finding aid only: shows where the selection sits, never what is right. */
+  function guide(i: number) {
+    if (!guides || i === selected) return "";
+    if (d.cells[selected] && d.cells[i] === d.cells[selected]) return "match";
+    return Math.floor(i / d.size) === Math.floor(selected / d.size) ||
+      i % d.size === selected % d.size
+      ? "peer"
+      : "";
+  }
   function move(n: number, hint = false) {
     if (d.givens[selected] || complete) return;
     const cells = [...d.cells],
@@ -215,11 +228,11 @@ export function Sudoku({ draft, update, finish, replay, repeat }: GameProps) {
               <button
                 id={`cell-${i}`}
                 key={i}
-                className={`cell ${d.givens[i] ? "given" : ""} ${selected === i ? "selected" : ""}`}
+                className={`cell ${d.givens[i] ? "given" : ""} ${selected === i ? "selected" : ""} ${guide(i)}`}
                 style={{
-                  borderRightWidth: ((i % d.size) + 1) % cols === 0 ? 3 : 1,
+                  borderRightWidth: ((i % d.size) + 1) % cols === 0 ? 4 : 1,
                   borderBottomWidth:
-                    (Math.floor(i / d.size) + 1) % rows === 0 ? 3 : 1,
+                    (Math.floor(i / d.size) + 1) % rows === 0 ? 4 : 1,
                 }}
                 tabIndex={selected === i ? 0 : -1}
                 aria-label={`Row ${Math.floor(i / d.size) + 1}, column ${(i % d.size) + 1}, ${n || "empty"}${d.givens[i] ? ", given" : ""}${d.notes[i].length ? `, notes ${d.notes[i].join(", ")}` : ""}`}
@@ -232,46 +245,7 @@ export function Sudoku({ draft, update, finish, replay, repeat }: GameProps) {
             ))}
           </div>
         </div>
-        <aside className="sudoku-tools">
-          <div className="square-picker">
-            <label>
-              Row{" "}
-              <select
-                aria-label="Row"
-                value={Math.floor(selected / d.size)}
-                onChange={(e) =>
-                  setSelected(
-                    Number(e.target.value) * d.size + (selected % d.size),
-                  )
-                }
-              >
-                {Array.from({ length: d.size }, (_, i) => (
-                  <option key={i} value={i}>
-                    {i + 1}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Column{" "}
-              <select
-                aria-label="Column"
-                value={selected % d.size}
-                onChange={(e) =>
-                  setSelected(
-                    Math.floor(selected / d.size) * d.size +
-                      Number(e.target.value),
-                  )
-                }
-              >
-                {Array.from({ length: d.size }, (_, i) => (
-                  <option key={i} value={i}>
-                    {i + 1}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+        <aside className="sudoku-tools dock">
           <p className="selected-square" aria-live="polite">
             Row {Math.floor(selected / d.size) + 1}, column{" "}
             {(selected % d.size) + 1}: {d.cells[selected] || "empty"}
@@ -280,7 +254,6 @@ export function Sudoku({ draft, update, finish, replay, repeat }: GameProps) {
               ? ` · Notes: ${d.notes[selected].join(", ")}`
               : ""}
           </p>
-          <p className="eyebrow">Numbers</p>
           <div className="numberpad">
             {Array.from({ length: d.size }, (_, i) => (
               <button
@@ -291,14 +264,15 @@ export function Sudoku({ draft, update, finish, replay, repeat }: GameProps) {
                 {i + 1}
               </button>
             ))}
-          </div>
-          <div className="actions">
             <button
+              className="erase"
               onClick={() => move(0)}
               disabled={!!d.givens[selected] || complete}
             >
               Erase
             </button>
+          </div>
+          <div className="actions">
             <button
               aria-pressed={noteMode}
               onClick={() => setNoteMode(!noteMode)}
@@ -318,27 +292,29 @@ export function Sudoku({ draft, update, finish, replay, repeat }: GameProps) {
             >
               Undo
             </button>
-            <button disabled={complete} onClick={() => hint(true)}>
-              Show a step
-            </button>
-            <button disabled={complete} onClick={() => hint()}>
-              Hint
-            </button>
-            <button
-              onClick={() =>
-                setMessage(
-                  d.cells.every((n, i) => !n || n === d.solution[i])
-                    ? "Your entries fit the solution so far."
-                    : "Some entries differ from the solution. You can revisit them, or use a hint.",
-                )
-              }
-            >
-              Check entries
-            </button>
           </div>
         </aside>
       </div>
       <p role="status">{complete ? "Puzzle complete." : message}</p>
+      <div className="actions sudoku-help">
+        <button disabled={complete} onClick={() => hint(true)}>
+          Show a step
+        </button>
+        <button disabled={complete} onClick={() => hint()}>
+          Hint
+        </button>
+        <button
+          onClick={() =>
+            setMessage(
+              d.cells.every((n, i) => !n || n === d.solution[i])
+                ? "Your entries fit the solution so far."
+                : "Some entries differ from the solution. You can revisit them, or use a hint.",
+            )
+          }
+        >
+          Check entries
+        </button>
+      </div>
       <div className="actions sudoku-replay">
         <button onClick={repeat ?? replay}>Replay this puzzle</button>
         <button onClick={replay}>
@@ -393,6 +369,56 @@ export function Sudoku({ draft, update, finish, replay, repeat }: GameProps) {
             ? "9 × 9 only; smaller grids start Classic."
             : "Advanced challenges use the 9 × 9 grid."}
         </p>
+        <label className="check-label">
+          <input
+            type="checkbox"
+            checked={guides}
+            onChange={(e) => {
+              setGuides(e.target.checked);
+              keep("sudoku-guides", { on: e.target.checked });
+            }}
+          />
+          Shade the selected row, column and matching numbers
+        </label>
+        <div className="square-picker">
+          <label>
+            Row{" "}
+            <select
+              aria-label="Row"
+              value={Math.floor(selected / d.size)}
+              onChange={(e) =>
+                setSelected(
+                  Number(e.target.value) * d.size + (selected % d.size),
+                )
+              }
+            >
+              {Array.from({ length: d.size }, (_, i) => (
+                <option key={i} value={i}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Column{" "}
+            <select
+              aria-label="Column"
+              value={selected % d.size}
+              onChange={(e) =>
+                setSelected(
+                  Math.floor(selected / d.size) * d.size +
+                    Number(e.target.value),
+                )
+              }
+            >
+              {Array.from({ length: d.size }, (_, i) => (
+                <option key={i} value={i}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <details>
           <summary>Controls & help</summary>
           <p>
